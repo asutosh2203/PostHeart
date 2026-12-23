@@ -3,6 +3,7 @@ package com.anonymous.PostHeart
 import android.util.TypedValue
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.app.PendingIntent
 import android.content.Context
 import android.widget.RemoteViews
 
@@ -137,6 +138,14 @@ internal fun updateAppWidget(
         views.setTextViewText(R.id.widget_note, jsonString)
         views.setTextViewText(R.id.widget_timestamp, "Error")
         views.setTextViewText(R.id.widget_signature, "")
+    }
+
+    // Tap anywhere on the widget -> open the app
+    context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+        views.setOnClickPendingIntent(
+            R.id.widget_root,
+            PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        )
     }
 
     // 5. Tell system to draw
