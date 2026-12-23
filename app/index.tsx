@@ -43,6 +43,16 @@ interface Payload {
   timestamp: FieldValue;
 }
 
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+// Today: "HH:mm". Earlier day: "DD MMM, HH:mm".
+const formatNoteTime = (d: Date) => {
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (sameDay(d, new Date())) return time;
+  const day = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return `${day}, ${time}`;
+};
+
 export default function HomeScreen() {
   const [note, setNote] = useState("");
   const [myName, setMyName] = useState("");
@@ -118,10 +128,7 @@ export default function HomeScreen() {
         let timeString = "Just now";
         if (data?.timestamp) {
           const date = data.timestamp.toDate();
-          timeString = date.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          });
+          timeString = formatNoteTime(date);
         }
 
         setLiveMessage({
@@ -139,6 +146,7 @@ export default function HomeScreen() {
         payload = JSON.stringify({
           text: data?.text || "Welcome!",
           time: timeString,
+          ts: data?.timestamp?.toMillis?.() ?? null, // widget formats date vs time itself
           sender: data?.sender || "",
           type: data?.type,
           theme: data?.theme || "light",
@@ -366,12 +374,7 @@ export default function HomeScreen() {
                             </Text>
                             <Text style={styles.historyTime}>
                               {item.timestamp?.toDate
-                                ? item.timestamp
-                                    .toDate()
-                                    .toLocaleTimeString([], {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })
+                                ? formatNoteTime(item.timestamp.toDate())
                                 : "Just now"}
                             </Text>
                           </View>

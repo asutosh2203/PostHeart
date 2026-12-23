@@ -7,6 +7,10 @@ import android.content.Context
 import android.widget.RemoteViews
 
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 
 class HelloWidget : AppWidgetProvider() {
@@ -40,7 +44,14 @@ internal fun updateAppWidget(
         val json = JSONObject(jsonString)
         
         // Get the raw text (Renaming to 'rawText' to differentiate from final display)
-        val timeText = json.optString("time", "") 
+        // Same day -> time, otherwise "DD MMM". Falls back to the pre-formatted string for old payloads.
+        val ts = json.optLong("ts", 0L)
+        val timeText = if (ts == 0L) json.optString("time", "") else {
+            val a = Calendar.getInstance().apply { timeInMillis = ts }
+            val b = Calendar.getInstance()
+            val sameDay = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+            SimpleDateFormat(if (sameDay) "HH:mm" else "dd MMM", Locale.getDefault()).format(Date(ts))
+        }
         val senderText = json.optString("sender", "")
         val noteType = json.optString("type", "text")
 
