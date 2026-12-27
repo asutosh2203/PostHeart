@@ -151,6 +151,9 @@ export default function HomeScreen() {
           type: data?.type,
           theme: data?.theme || "light",
           content: data?.content || "sticker_heart",
+          // Widget has no theme table of its own: it reads these colours from the payload.
+          panel: THEMES.find((t) => t.id === data?.theme)?.panel,
+          textColor: THEMES.find((t) => t.id === data?.theme)?.text,
         });
 
         // Update the Widget
@@ -478,6 +481,7 @@ export default function HomeScreen() {
               value={note}
               onChangeText={setNote}
               placeholder="Type a note..."
+              maxLength={70}
               multiline
               scrollEnabled
             />

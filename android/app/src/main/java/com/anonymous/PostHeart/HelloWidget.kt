@@ -1,6 +1,17 @@
 package com.anonymous.PostHeart
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import androidx.core.content.res.ResourcesCompat
 import android.util.TypedValue
+import android.view.View
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.app.PendingIntent
@@ -26,19 +37,45 @@ class HelloWidget : AppWidgetProvider() {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
     }
+
+    // Redraw on resize: the note image is sized to the widget width.
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        updateAppWidget(context, appWidgetManager, appWidgetId, newOptions)
+    }
 }
 
 internal fun updateAppWidget(
     context: Context,
     appWidgetManager: AppWidgetManager,
-    appWidgetId: Int
+    appWidgetId: Int,
+    options: Bundle = appWidgetManager.getAppWidgetOptions(appWidgetId)
 ) {
+    val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 355)
+    val regular = buildViews(context, R.layout.widget_layout, false, widthDp - 36)
+    // Android 12+: the launcher picks the compact card for 2x2-ish sizes. Older versions use the regular card.
+    val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val compact = buildViews(context, R.layout.widget_layout_compact, true, minOf(widthDp, 249) - 24)
+        // The compact card stays square: in a taller cell, pad top and bottom so it floats in the middle.
+        val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        val padPx = (maxOf(0, (heightDp - minOf(widthDp, 249)) / 2) * context.resources.displayMetrics.density).toInt()
+        compact.setViewPadding(R.id.widget_frame, 0, padPx, 0, padPx)
+        RemoteViews(mapOf(SizeF(110f, 110f) to compact, SizeF(250f, 100f) to regular))
+    } else regular
+    appWidgetManager.updateAppWidget(appWidgetId, views)
+}
+
+private fun buildViews(context: Context, layoutRes: Int, compact: Boolean, noteWidthDp: Int): RemoteViews {
     // 1. Open the Locker
     val sharedPref = context.getSharedPreferences("DATA", Context.MODE_PRIVATE)
     val jsonString = sharedPref.getString("appData", "{}")
 
     // 2. Load the View
-    val views = RemoteViews(context.packageName, R.layout.widget_layout)
+    val views = RemoteViews(context.packageName, layoutRes)
 
     try {
         // 3. Parse the JSON
@@ -55,82 +92,53 @@ internal fun updateAppWidget(
         }
         val senderText = json.optString("sender", "")
         val noteType = json.optString("type", "text")
+        val theme = json.optString("theme", "")
 
-        // D. Apply theme
-        val theme = json.optString("theme", "light") // Default to light yellow
+        // Colours come from the app's theme table via the payload; fall back to a neutral card.
+        val panel = parseColor(json.optString("panel"), 0xFFFFF9E8.toInt())
+        val text = parseColor(json.optString("textColor"), 0xFF2D3436.toInt())
+        val meta = (text and 0x00FFFFFF) or 0xCC000000.toInt()
 
-        val bgResId = when (theme) {
-            "pink" -> R.drawable.widget_background_pink
-            "dark" -> R.drawable.widget_background_dark
-            "duck_rain" -> R.drawable.duck_rain
-            "bunny" -> R.drawable.bunny
-            "duck_wink" -> R.drawable.duck_wink
-            "duck_clueless" -> R.drawable.duck_clueless
-            "mm_hug" -> R.drawable.mm_hug
-            "beach" -> R.drawable.beach
-            "mountain" -> R.drawable.mountain
-            else -> R.drawable.widget_background
+        // Art strip: theme_<id>_banner, hidden for themes without art.
+        val bannerRes = context.resources.getIdentifier("theme_${theme}_banner", "drawable", context.packageName)
+        if (bannerRes != 0) {
+            views.setImageViewResource(R.id.widget_banner, bannerRes)
+            views.setViewVisibility(R.id.widget_banner, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.widget_banner, View.GONE)
         }
+        views.setInt(R.id.widget_panel, "setBackgroundColor", panel)
 
         if (noteType == "sticker") {
-            // --- STICKER MODE ---
-            val stickerName = json.optString("content", "sticker_heart")
-            
-            // Dynamically find the drawable ID by its string name
-            val resId = context.resources.getIdentifier(stickerName, "drawable", context.packageName)
-            
+            val resId = context.resources.getIdentifier(json.optString("content", "sticker_heart"), "drawable", context.packageName)
             if (resId != 0) {
-                // Show Image
                 views.setImageViewResource(R.id.widget_sticker, resId)
-                views.setViewVisibility(R.id.widget_sticker, android.view.View.VISIBLE)
-                
-                // Hide Text & Divider (Cleaner look for stickers)
-                views.setViewVisibility(R.id.widget_note, android.view.View.GONE)
-                views.setViewVisibility(R.id.divider, android.view.View.GONE)
+                views.setViewVisibility(R.id.widget_sticker, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_note, View.GONE)
+                views.setViewVisibility(R.id.widget_note_image, View.GONE)
             }
-            
         } else {
             val rawText = json.optString("text", "Waiting for note...")
-
-            // Show Text & Divider
-            views.setViewVisibility(R.id.widget_note, android.view.View.VISIBLE)
-            views.setViewVisibility(R.id.divider, android.view.View.VISIBLE)
-            
-            // Hide Image
-            views.setViewVisibility(R.id.widget_sticker, android.view.View.GONE)
-
-            // A. Wrap in Quotes
-            // We skip quotes if it's the default "Waiting..." message to keep it clean
-            val finalNote = if (rawText == "Waiting for note...") rawText else "\"$rawText\""
-
-            // B. Calculate Font Size based on length
-            val fontSize = when {
-                rawText.length <= 12 -> 30f
-                rawText.length <= 30 -> 24f   // Short & Loud (e.g. "Miss you!")
-                rawText.length <= 80 -> 20f   // Medium Sentence
-                else -> 16f                   // Long Story
+            views.setViewVisibility(R.id.widget_sticker, View.GONE)
+            // Notes are capped at 70 chars in the app; older, longer ones get an ellipsis.
+            val bitmap = if (compact) renderNote(context, rawText, text, 4, noteWidthDp, 15f, 12f, 60) else renderNote(context, rawText, text, 2, noteWidthDp, 19f, 14f, 0)
+            if (bitmap != null) {
+                views.setImageViewBitmap(R.id.widget_note_image, bitmap)
+                views.setContentDescription(R.id.widget_note_image, rawText)
+                views.setViewVisibility(R.id.widget_note_image, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_note, View.GONE)
+            } else {
+                views.setTextViewText(R.id.widget_note, rawText)
+                views.setViewVisibility(R.id.widget_note, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_note_image, View.GONE)
             }
-
-            // Set note in the view
-            views.setTextViewText(R.id.widget_note, finalNote)
-
-            // C. Apply Size (COMPLEX_UNIT_SP handles system font scaling)
-            views.setTextViewTextSize(R.id.widget_note, TypedValue.COMPLEX_UNIT_SP, fontSize)
         }
 
-        val textColor = if (theme == "dark" || theme == "pink" || theme == "mountain") 0xFFFFFFFF.toInt() else 0xFF2D3436.toInt()
-
-        views.setImageViewResource(R.id.widget_background_image, bgResId)
-        views.setTextColor(R.id.widget_note, textColor)
-        views.setTextColor(R.id.widget_timestamp, textColor)
-        views.setTextColor(R.id.widget_signature, textColor)
-        views.setTextColor(R.id.header_text, textColor)
-
-        // -------------------------
-
-        // 4. Update the Layout Views
+        views.setTextColor(R.id.widget_note, text)
+        views.setTextColor(R.id.widget_signature, meta)
+        views.setTextColor(R.id.widget_timestamp, meta)
         views.setTextViewText(R.id.widget_timestamp, timeText)
-        views.setTextViewText(R.id.widget_signature, senderText)
+        views.setTextViewText(R.id.widget_signature, senderText.removePrefix("\u2014 ").let { if (it.isEmpty()) "" else "\u2014 $it" })
 
     } catch (e: Exception) {
         // Fallback: If parsing fails, show raw string with standard size
@@ -148,6 +156,41 @@ internal fun updateAppWidget(
         )
     }
 
-    // 5. Tell system to draw
-    appWidgetManager.updateAppWidget(appWidgetId, views)
+    return views
+}
+
+private fun parseColor(value: String, fallback: Int): Int =
+    if (value.isEmpty()) fallback else try { Color.parseColor(value) } catch (e: IllegalArgumentException) { fallback }
+
+
+// Draws the note in Kalam (RemoteViews can't set custom fonts). Returns null if the font fails to load.
+// Picks the largest size from maxSp down to minSp that fits in maxLines (and maxHeightDp if > 0); below that it ellipsizes.
+private fun renderNote(context: Context, text: String, color: Int, maxLines: Int, widthDp: Int, maxSp: Float, minSp: Float, maxHeightDp: Int): Bitmap? {
+    val typeface = ResourcesCompat.getFont(context, R.font.kalam) ?: return null
+    val metrics = context.resources.displayMetrics
+    val widthPx = (widthDp * metrics.density).toInt()
+    if (widthPx <= 0) return null
+    val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        this.color = color
+    }
+    fun layoutAt(sizeSp: Float): StaticLayout {
+        paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, metrics)
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
+            .setMaxLines(maxLines)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .setLineSpacing(0f, 1.05f)
+            .build()
+    }
+    val maxHeightPx = maxHeightDp * metrics.density
+    var size = maxSp
+    var layout = layoutAt(size)
+    // lineCount is capped at maxLines, so a cut-off note shows up as an ellipsized last line.
+    while (size > minSp && (layout.getEllipsisCount(layout.lineCount - 1) > 0 || (maxHeightDp > 0 && layout.height > maxHeightPx))) {
+        size -= 1f
+        layout = layoutAt(size)
+    }
+    val bitmap = Bitmap.createBitmap(widthPx, layout.height, Bitmap.Config.ARGB_8888)
+    layout.draw(Canvas(bitmap))
+    return bitmap
 }
