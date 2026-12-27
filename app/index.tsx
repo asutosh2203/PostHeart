@@ -1,3 +1,12 @@
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Kalam_400Regular,
+} from "@expo-google-fonts/kalam";
+import {
+  Nunito_400Regular,
+  Nunito_700Bold,
+  Nunito_800ExtraBold,
+} from "@expo-google-fonts/nunito";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   addDoc,
@@ -13,33 +22,36 @@ import {
   setDoc,
 } from "@react-native-firebase/firestore";
 import messaging from "@react-native-firebase/messaging";
+import { useFonts } from "expo-font";
 import { Redirect, useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
-  NativeModules,
-  Platform,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  Keyboard,
   LayoutAnimation,
+  NativeModules,
+  PanResponder,
+  Platform,
+  Pressable,
+  Text,
   UIManager,
+  View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 const { SharedStorage } = NativeModules;
-import styles from "./css/index_css";
 
-import { THEMES, STICKERS, getColorForSender } from "@/utils/utils";
+import Composer, { Tray } from "@/components/postheart/Composer";
+import History from "@/components/postheart/History";
+import NoteHero from "@/components/postheart/NoteHero";
+import { BG, BRAND, FONT, getTheme, INK, MUTED } from "@/components/postheart/tokens";
+import { THEMES, getColorForSender } from "@/utils/utils";
 
 interface Payload {
-  text: string;
+  text?: string;
   type: string;
   sender: string;
-  theme: string;
-  content: string | null;
+  theme?: string;
+  content?: string | null;
   timestamp: FieldValue;
 }
 
@@ -53,54 +65,106 @@ const formatNoteTime = (d: Date) => {
   return `${day}, ${time}`;
 };
 
+const PAGE = 30; // history notes per page; the newest doc is the live note, so we fetch one extra
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 export default function HomeScreen() {
+  const [fontsLoaded, fontError] = useFonts({
+    Kalam_400Regular,
+    Nunito_400Regular,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+  });
+  const insets = useSafeAreaInsets();
+
+  // Lift the composer by how far the keyboard really overlaps the screen. Measuring the overlap works whether or not the
+  // window already resized, and ignoring tiny "keyboards" (the hardware-keyboard toolbar) avoids a stuck gap under the composer.
+  const rootRef = useRef<View>(null);
+  const [kb, setKb] = useState(0);
+  // Touching anything outside the composer drops focus from the text box and closes any open tray.
+  const dismiss = () => {
+    Keyboard.dismiss();
+    setTray("none");
+  };
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      if (e.endCoordinates.height < 150) return setKb(0);
+      rootRef.current?.measureInWindow((_x, y, _w, h) => setKb(Math.max(0, y + h - e.endCoordinates.screenY)));
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKb(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   const [note, setNote] = useState("");
   const [myName, setMyName] = useState("");
   const [liveMessage, setLiveMessage] = useState({
     type: "text",
     text: "Syncing...",
-    content: null, // Sticker ID
-    theme: "light", // The background color currently on the widget
+    content: null as string | null,
+    theme: "light",
     time: "",
     sender: "",
   });
-  const [theme, setTheme] = useState("");
+  const [theme, setTheme] = useState(""); // theme picked for the next note; "" keeps the current one
 
-  // New State for Pairing
   const [coupleCode, setCoupleCode] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const [mode, setMode] = useState("text"); // 'text' or 'sticker'
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
+  const [tray, setTray] = useState<Tray>("none");
 
-  const [history, setHistory] = useState<Payload[]>();
-  const [isHistoryLoading, setIsHistoryLoading] = useState(true);
-  const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
+  const [history, setHistory] = useState<any[]>([]);
+  const [histLimit, setHistLimit] = useState(PAGE + 1);
+  const [histLoading, setHistLoading] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const db = getFirestore();
 
-  // Smooth snimation for history list
-  if (
-    Platform.OS === "android" &&
-    UIManager.setLayoutAnimationEnabledExperimental
-  ) {
-    UIManager.setLayoutAnimationEnabledExperimental(true);
-  }
+  const goHistory = (open: boolean) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setShowHistory(open);
+  };
+
+  // Swipe up on the hero opens history; swipe down on the strip closes it.
+  const swipe = useRef({ open: goHistory });
+  swipe.current.open = goHistory;
+  const heroPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 14 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy < -40) swipe.current.open(true);
+        },
+      }),
+    []
+  );
+  const stripPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 14 && g.dy > Math.abs(g.dx),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 40) swipe.current.open(false);
+        },
+      }),
+    []
+  );
 
   // 1. CHECK LOGIN STATUS ON STARTUP
   useFocusEffect(
     useCallback(() => {
       const checkLogin = async () => {
-        setIsLoading(true); // Show spinner briefly while checking
+        setIsLoading(true);
         try {
-          const values = await AsyncStorage.multiGet([
-            "couple_code",
-            "user_name",
-          ]);
+          const values = await AsyncStorage.multiGet(["couple_code", "user_name"]);
           const savedCode = values[0]![1];
           const savedName = values[1]![1];
-
-          // Update the UI to new code
           if (savedCode) setCoupleCode(savedCode);
           if (savedName) setMyName(savedName);
         } catch (e) {
@@ -109,9 +173,8 @@ export default function HomeScreen() {
           setIsLoading(false);
         }
       };
-
       checkLogin();
-    }, []) // The empty array here is safe with useFocusEffect
+    }, [])
   );
 
   // 2. LISTEN TO FIREBASE (Only if logged in)
@@ -124,11 +187,9 @@ export default function HomeScreen() {
       if (documentSnapshot.exists()) {
         const data = documentSnapshot.data();
 
-        // Format the Time
         let timeString = "Just now";
         if (data?.timestamp) {
-          const date = data.timestamp.toDate();
-          timeString = formatNoteTime(date);
+          timeString = formatNoteTime(data.timestamp.toDate());
         }
 
         setLiveMessage({
@@ -140,10 +201,7 @@ export default function HomeScreen() {
           sender: data?.sender,
         });
 
-        let payload = "";
-
-        // Create the Rich JSON Payload
-        payload = JSON.stringify({
+        const payload = JSON.stringify({
           text: data?.text || "Welcome!",
           time: timeString,
           ts: data?.timestamp?.toMillis?.() ?? null, // widget formats date vs time itself
@@ -156,54 +214,39 @@ export default function HomeScreen() {
           textColor: THEMES.find((t) => t.id === data?.theme)?.text,
         });
 
-        // Update the Widget
         SharedStorage.set(payload);
-      }
-    });
-
-    return () => unsubscribe();
-  }, [coupleCode]); // Re-run if code changes
-
-  // 3. LISTEN TO FIREBASE FOR HISTORY
-  useEffect(() => {
-    if (!coupleCode) return;
-
-    const historyRef = collection(db, "couples", coupleCode, "history");
-    const q = query(historyRef, orderBy("timestamp", "desc"), limit(20));
-    let senderColors: Record<string, string> = {};
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      if (snapshot) {
-        setIsHistoryLoading(true);
-        // Map the docs to a clean array for your FlatList
-        let historyData = snapshot.docs.map((doc: any) => {
-          return {
-            id: doc.id,
-            ...doc.data(),
-          };
-        });
-
-        historyData = historyData.slice(1, historyData.length);
-
-        historyData = historyData.map((item: Payload) => ({
-          ...item,
-          color: getColorForSender(item.sender),
-        }));
-
-        setHistory(historyData); // Update your state
-        setIsHistoryLoading(false);
-      } else {
-        console.log("No history yet!");
       }
     });
 
     return () => unsubscribe();
   }, [coupleCode]);
 
+  // 3. LISTEN TO FIREBASE FOR HISTORY (grows by PAGE as the list is scrolled to the end)
+  useEffect(() => {
+    if (!coupleCode) return;
+
+    const historyRef = collection(db, "couples", coupleCode, "history");
+    const q = query(historyRef, orderBy("timestamp", "desc"), limit(histLimit));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (snapshot) {
+        setHasMore(snapshot.docs.length >= histLimit);
+        // The newest doc is the live note, which the hero already shows.
+        const rows = snapshot.docs.slice(1).map((d: any) => {
+          const item = { id: d.id, ...d.data() };
+          return { ...item, color: getColorForSender(item.sender) };
+        });
+        setHistory(rows);
+        setHistLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [coupleCode, histLimit]);
+
   // 4. SETUP NOTIFICATIONS
   useEffect(() => {
     const setupNotifications = async () => {
-      // Only proceed if we are logged in (have code and name)
       if (!coupleCode || !myName) return;
 
       try {
@@ -213,23 +256,11 @@ export default function HomeScreen() {
           authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
         if (enabled) {
-          // 1. Get the Token
           const token = await messaging().getToken();
-
-          // 2. Save it to Firestore "Phone Book"
-          // We use the Name as the Key, so if you get a new phone, it updates YOUR token
           const noteRef = doc(db, "couples", coupleCode);
 
-          await setDoc(
-            noteRef,
-            {
-              tokens: {
-                [myName]: token,
-              },
-            },
-            { merge: true }
-          ); // merge is CRITICAL here so we don't delete the note!
-
+          // Name is the key, so a new phone replaces YOUR token. merge keeps the note.
+          await setDoc(noteRef, { tokens: { [myName]: token } }, { merge: true });
           console.log("Token saved to database!");
         }
       } catch (error) {
@@ -238,304 +269,117 @@ export default function HomeScreen() {
     };
 
     setupNotifications();
-  }, [coupleCode, myName]); // Run this whenever code/name loads
+  }, [coupleCode, myName]);
 
   const SENDER = `— ${myName}`;
 
   const handleSend = async () => {
     if (!coupleCode) return;
 
-    // Validation: Don't send empty stuff
-    if (mode === "text" && note.trim() === "") return;
-    if (mode === "sticker" && !selectedSticker) return;
+    const isSticker = !!selectedSticker;
+    if (!isSticker && note.trim() === "") return;
 
     try {
       const noteRef = doc(db, "couples", coupleCode);
       const historyRef = collection(db, "couples", coupleCode, "history");
 
-      let payload: Payload = {
-        type: mode,
+      const payload: Payload = {
+        type: isSticker ? "sticker" : "text",
         sender: SENDER,
         timestamp: serverTimestamp(),
       };
 
-      if (mode == "text") {
-        payload.text = note;
-      } else {
+      if (isSticker) {
         payload.content = selectedSticker;
         payload.text = "Sent a sticker";
+      } else {
+        payload.text = note.trim();
       }
 
-      // Chnage theme in payload if it exists
       if (theme !== "") {
         payload.theme = theme;
       }
 
       await setDoc(noteRef, payload, { merge: true });
-      // Add message to history
       await addDoc(historyRef, payload);
 
       setNote("");
       setSelectedSticker(null);
-      console.log("Sent to cloud by ", myName, "! ☁️");
+      setTheme("");
+      setTray("none");
+      if (showHistory) goHistory(false);
     } catch (e) {
       console.error("Cloud Error:", e);
       alert("Failed to send note");
     }
   };
 
-  // 3. LOADING STATE (While checking storage)
-  if (isLoading) {
+  if (isLoading || (!fontsLoaded && !fontError)) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#FF4081" />
-        <Text style={{ marginTop: 10, color: "#636E72" }}>
-          Checking heart status...
-        </Text>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: BG }}>
+        <ActivityIndicator size="large" color={BRAND} />
       </View>
     );
   }
 
-  // 4. REDIRECT LOGIC (The Router Magic)
   if (!coupleCode) {
-    // If we finished loading and found NO code, go to Setup
     return <Redirect href="/setup" />;
   }
 
-  // 5. THE DASHBOARD (Only renders if logged in)
+  const accent = getTheme(theme || liveMessage.theme)?.accent ?? BRAND;
+
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-    >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.scrollViewContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled
-      >
-        <View style={styles.content}>
-          <Text style={styles.title}>PostHeart 🔐</Text>
-          <Text style={styles.codeDisplay}>CODE: {coupleCode}</Text>
-
-          {/* HISTORY SECTION */}
-          <TouchableOpacity
-            onPress={() => {
-              LayoutAnimation.configureNext(
-                LayoutAnimation.Presets.easeInEaseOut
-              );
-              setIsHistoryExpanded(!isHistoryExpanded);
-            }}
-            style={[
-              styles.historyContainer,
-              {
-                height:
-                  history && history?.length > 0
-                    ? isHistoryExpanded
-                      ? 205
-                      : 40
-                    : isHistoryExpanded
-                    ? 100
-                    : 40,
-              },
-            ]}
-          >
-            <View style={styles.historyHeaderRow}>
-              <Text style={styles.historyTitle}>MEMORY LANE 🕰️</Text>
-              <Text style={styles.expandIcon}>
-                {isHistoryExpanded ? "▼" : "▲"}
-              </Text>
-            </View>
-            {isHistoryExpanded && (
-              <View style={{ marginBottom: 30 }}>
-                <ScrollView
-                  style={{ maxHeight: 200 }}
-                  keyboardShouldPersistTaps="handled"
-                  nestedScrollEnabled
-                >
-                  {history && history.length > 0 ? (
-                    history.map((item, index) => {
-                      const isLast = index === history.length - 1;
-                      return (
-                        <View
-                          key={item.id}
-                          style={[
-                            styles.historyItem,
-                            isLast && { marginBottom: 40 },
-                          ]}
-                        >
-                          <View style={styles.historyHeader}>
-                            <Text
-                              style={{
-                                ...styles.historySender,
-                                color: item.color,
-                              }}
-                            >
-                              {item.sender}
-                            </Text>
-                            <Text style={styles.historyTime}>
-                              {item.timestamp?.toDate
-                                ? formatNoteTime(item.timestamp.toDate())
-                                : "Just now"}
-                            </Text>
-                          </View>
-
-                          {item.type === "sticker" ? (
-                            <Text style={{ fontSize: 24 }}>
-                              {STICKERS.find((s) => s.id === item.content)
-                                ?.label || "🖼️"}
-                            </Text>
-                          ) : (
-                            <Text style={styles.historyText} numberOfLines={2}>
-                              {item.text}
-                            </Text>
-                          )}
-                        </View>
-                      );
-                    })
-                  ) : (
-                    // Return this if no history is present
-                    <View
-                      style={{
-                        flex: 1,
-                        justifyContent: "center",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          margin: "auto",
-                          fontWeight: 700,
-                          fontSize: 22,
-                          fontStyle: "italic",
-                          paddingTop: 15,
-                        }}
-                      >
-                        "Let's make history together"
-                      </Text>
-                    </View>
-                  )}
-                </ScrollView>
-              </View>
-            )}
-          </TouchableOpacity>
-          {/* 1. PREVIEW CARD (Moved to Top) */}
-          <View style={[styles.previewCard]}>
-            <Text style={styles.previewLabel}>LIVE ON HOME SCREEN</Text>
-
-            {liveMessage.type === "sticker" ? (
-              <Text style={{ fontSize: 50, textAlign: "center" }}>
-                {STICKERS.find((s) => s.id === liveMessage.content)?.label}
-              </Text>
-            ) : (
-              <Text style={styles.previewText}>"{liveMessage.text}"</Text>
-            )}
-
-            <View style={styles.preViewCardFooter}>
-              <Text style={styles.preViewCardFooterText}>
-                {liveMessage.sender}
-              </Text>
-              <Text style={styles.preViewCardFooterText}>
-                {liveMessage.time}
-              </Text>
-            </View>
+    <View ref={rootRef} collapsable={false} style={{ flex: 1, backgroundColor: BG }}>
+      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: kb > 0 ? kb + 8 : Math.max(insets.bottom, 12), paddingHorizontal: 16 }}>
+        <View onTouchStart={dismiss} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <Text style={{ fontFamily: FONT.heavy, fontSize: 24, color: INK }}>PostHeart</Text>
+          <View style={{ backgroundColor: "#fff", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: "#EFE9E1" }}>
+            <Text style={{ fontFamily: FONT.bold, fontSize: 12, letterSpacing: 1.5, color: MUTED }}>{coupleCode}</Text>
           </View>
-
-          {/* 2. MODE TABS */}
-          <View style={styles.tabContainer}>
-            <TouchableOpacity
-              onPress={() => setMode("text")}
-              style={[styles.tab, mode === "text" && styles.activeTab]}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  mode === "text" && styles.activeTabText,
-                ]}
-              >
-                Write Note
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setMode("sticker")}
-              style={[styles.tab, mode === "sticker" && styles.activeTab]}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  mode === "sticker" && styles.activeTabText,
-                ]}
-              >
-                Send Sticker
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* 3. INPUT AREA */}
-          {mode === "text" ? (
-            <TextInput
-              style={styles.input}
-              value={note}
-              onChangeText={setNote}
-              placeholder="Type a note..."
-              maxLength={70}
-              multiline
-              scrollEnabled
-            />
-          ) : (
-            <View style={styles.stickerGrid}>
-              {STICKERS.map((s) => (
-                <TouchableOpacity
-                  key={s.id}
-                  onPress={() => setSelectedSticker(s.id)}
-                  style={[
-                    styles.stickerButton,
-                    selectedSticker === s.id && styles.selectedSticker,
-                  ]}
-                >
-                  <Text style={{ fontSize: 32 }}>{s.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* 4. THEME PICKER */}
-          <View style={styles.themeContainer}>
-            <Text style={styles.label}>PICK A VIBE</Text>
-            <ScrollView
-              horizontal={true}
-              showsHorizontalScrollIndicator={false}
-              style={styles.scrollContainer}
-              contentContainerStyle={styles.scrollContent}
-            >
-              {THEMES.map((t) => (
-                <TouchableOpacity
-                  key={t.id}
-                  onPress={() => setTheme(t.id)}
-                  style={[
-                    styles.colorCircle,
-                    { backgroundColor: t.color, marginRight: 10 },
-                    theme === t.id && styles.selectedCircle,
-                  ]}
-                >
-                  {theme === t.id && (
-                    <Text style={{ fontSize: 12 }}>{t.label}</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-
-          <TouchableOpacity style={styles.button} onPress={handleSend}>
-            <Text style={styles.buttonText}>
-              {mode === "text" ? "Send Note" : "Send Sticker"}
-            </Text>
-          </TouchableOpacity>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+
+        {showHistory ? (
+          <View style={{ flex: 1 }} onTouchStart={dismiss}>
+            <View {...stripPan.panHandlers}>
+              <NoteHero note={liveMessage} compact onPress={() => goHistory(false)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <History
+                items={history}
+                loadingMore={histLoading}
+                onEnd={() => {
+                  if (hasMore && !histLoading) {
+                    setHistLoading(true);
+                    setHistLimit((l) => l + PAGE);
+                  }
+                }}
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={{ flex: 1, justifyContent: "center" }} onTouchStart={dismiss} {...heroPan.panHandlers}>
+            <NoteHero note={liveMessage} />
+            <Pressable onPress={() => goHistory(true)} style={{ alignItems: "center", paddingVertical: 12, marginTop: 8 }} accessibilityLabel="Show earlier notes">
+              <Ionicons name="chevron-up" size={20} color={MUTED} />
+              <Text style={{ fontFamily: FONT.bold, fontSize: 12, color: MUTED }}>Earlier notes</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <Composer
+          value={note}
+          onChange={setNote}
+          onSend={handleSend}
+          accent={accent}
+          tray={tray}
+          setTray={setTray}
+          theme={theme || liveMessage.theme}
+          setTheme={setTheme}
+          sticker={selectedSticker}
+          setSticker={setSelectedSticker}
+          onBlur={() => setKb(0)}
+        />
+      </View>
+    </View>
   );
 }

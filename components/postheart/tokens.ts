@@ -1,0 +1,37 @@
+import { THEMES } from "@/utils/utils";
+
+export const FONT = {
+  note: "Kalam_400Regular",
+  body: "Nunito_400Regular",
+  bold: "Nunito_700Bold",
+  heavy: "Nunito_800ExtraBold",
+};
+
+export const BRAND = "#E8567F"; // used when no theme is known (same pink family as the sign-in screen)
+export const BG = "#F4F0EA";
+export const INK = "#2D3436";
+export const MUTED = "#8A8F93";
+export const MAX_NOTE = 70;
+
+export type Theme = (typeof THEMES)[number];
+export const getTheme = (id?: string | null): Theme | null => THEMES.find((t) => t.id === id) ?? null;
+
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+export const dayLabel = (d: Date) => {
+  const now = new Date();
+  if (sameDay(d, now)) return "Today";
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (sameDay(d, y)) return "Yesterday";
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+};
+
+export const clockTime = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+// Older notes fade by age tier, never below a floor so they stay readable.
+export const ageFade = (d: Date) => {
+  const days = (Date.now() - d.getTime()) / 86400000;
+  const t = days < 1.5 ? 0 : days < 4 ? 1 / 3 : days < 14 ? 2 / 3 : 1;
+  return { thumb: 1 - 0.45 * t, text: 1 - 0.25 * t };
+};
