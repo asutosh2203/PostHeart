@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import {
   Kalam_400Regular,
+  Kalam_700Bold,
 } from "@expo-google-fonts/kalam";
 import {
   Nunito_400Regular,
@@ -12,7 +13,10 @@ import {
   addDoc,
   collection,
   doc,
+  deleteField,
+  FieldPath,
   FieldValue,
+  getDoc,
   getFirestore,
   limit,
   onSnapshot,
@@ -20,10 +24,11 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from "@react-native-firebase/firestore";
 import messaging from "@react-native-firebase/messaging";
 import { useFonts } from "expo-font";
-import { Redirect, useFocusEffect } from "expo-router";
+import { Redirect, router, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -41,6 +46,7 @@ import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-co
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 const { SharedStorage } = NativeModules;
 
+import AccountSheet from "@/components/postheart/AccountSheet";
 import Composer, { Tray } from "@/components/postheart/Composer";
 import History from "@/components/postheart/History";
 import NoteHero from "@/components/postheart/NoteHero";
@@ -75,6 +81,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 export default function HomeScreen() {
   const [fontsLoaded, fontError] = useFonts({
     Kalam_400Regular,
+    Kalam_700Bold,
     Nunito_400Regular,
     Nunito_700Bold,
     Nunito_800ExtraBold,
@@ -111,6 +118,10 @@ export default function HomeScreen() {
   const [histLoading, setHistLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+
+  const [accountOpen, setAccountOpen] = useState(false);
+  const noteUnsub = useRef<(() => void) | null>(null);
+  const histUnsub = useRef<(() => void) | null>(null);
 
   const db = getFirestore();
 
@@ -205,6 +216,7 @@ export default function HomeScreen() {
       }
     });
 
+    noteUnsub.current = unsubscribe;
     return () => unsubscribe();
   }, [coupleCode]);
 
@@ -228,6 +240,7 @@ export default function HomeScreen() {
       }
     });
 
+    histUnsub.current = unsubscribe;
     return () => unsubscribe();
   }, [coupleCode, histLimit]);
 
@@ -259,6 +272,53 @@ export default function HomeScreen() {
   }, [coupleCode, myName]);
 
   const SENDER = `— ${myName}`;
+
+  // Remove this phone's token from the couple doc. Only the token we own: a partner (or a second
+  // phone) with the same name keeps theirs. FieldPath keeps names containing dots intact.
+  const removeToken = async (code: string, name: string) => {
+    const token = await messaging().getToken();
+    if (name) {
+      const ref = doc(db, "couples", code);
+      const snap = await getDoc(ref);
+      if (snap.data()?.tokens?.[name] === token) {
+        await updateDoc(ref, new FieldPath("tokens", name), deleteField());
+      }
+    }
+    await messaging().deleteToken();
+  };
+
+  const logout = async () => {
+    // 1. Stop the live listeners first, or removing the token echoes the old note back to the widget.
+    noteUnsub.current?.();
+    histUnsub.current?.();
+    // 2-3. Drop the token, but never let being offline hang the log out (writes wait for the server).
+    try {
+      if (coupleCode) {
+        await Promise.race([
+          removeToken(coupleCode, myName),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 3000)),
+        ]);
+      }
+    } catch (e) {
+      console.log("Token cleanup skipped:", e);
+    }
+    // 4-5. Forget the couple, blank the widget ("Waiting for note...").
+    await AsyncStorage.multiRemove(["couple_code", "user_name"]);
+    SharedStorage.set("{}");
+    // 6. Leave, and reset state so nothing from the old code survives.
+    router.replace("/setup");
+    setAccountOpen(false);
+    setCoupleCode(null);
+    setMyName("");
+    setHistory([]);
+    setHistLimit(PAGE + 1);
+    setShowHistory(false);
+  };
+
+  const openAccount = () => {
+    dismiss();
+    setAccountOpen(true);
+  };
 
   const handleSend = async () => {
     if (!coupleCode) return;
@@ -321,9 +381,15 @@ export default function HomeScreen() {
       <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12), paddingHorizontal: 16 }}>
         <View onTouchStart={dismiss} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <Text style={{ fontFamily: FONT.heavy, fontSize: 24, color: INK }}>PostHeart</Text>
-          <View style={{ backgroundColor: "#fff", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: "#EFE9E1" }}>
+          <Pressable
+            onPress={openAccount}
+            accessibilityRole="button"
+            accessibilityLabel="Your code and account"
+            style={{ height: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: 22, backgroundColor: "#fff", borderWidth: 1, borderColor: "#E3DBD0" }}
+          >
             <Text style={{ fontFamily: FONT.bold, fontSize: 12, letterSpacing: 1.5, color: MUTED }}>{coupleCode}</Text>
-          </View>
+            <Ionicons name="chevron-down" size={14} color={MUTED} />
+          </Pressable>
         </View>
 
         {showHistory ? (
@@ -367,6 +433,7 @@ export default function HomeScreen() {
           setSticker={setSelectedSticker}
         />
       </View>
+      <AccountSheet visible={accountOpen} code={coupleCode} name={myName} onClose={() => setAccountOpen(false)} onLogout={logout} />
     </KeyboardAvoidingView>
   );
 }

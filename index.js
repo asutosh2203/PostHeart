@@ -1,6 +1,7 @@
 import { registerRootComponent } from "expo";
 import { ExpoRoot } from "expo-router";
 import messaging from "@react-native-firebase/messaging";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NativeModules } from "react-native";
 
 const { SharedStorage } = NativeModules;
@@ -8,6 +9,9 @@ const { SharedStorage } = NativeModules;
 // This runs even if the app is killed/closed!
 messaging().setBackgroundMessageHandler(async (remoteMessage) => {
   console.log("Message handled in the background!", remoteMessage);
+
+  // Logged out: a late push must not repaint the widget.
+  if (!(await AsyncStorage.getItem("couple_code"))) return;
 
   // 1. Extract the payload from the notification
   const data = remoteMessage.data;
