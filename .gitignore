@@ -53,3 +53,5 @@ android/.idea
 
 #firebase config
 google-services.json
+# local UI check screenshots
+/screenshots
