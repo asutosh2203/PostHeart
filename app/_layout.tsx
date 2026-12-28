@@ -22,7 +22,10 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       <Stack>
         {/* Home Screen: Hide header so it looks immersive */}
-        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="index"
+          options={{ headerShown: false, animation: "slide_from_right", animationTypeForReplace: "push" }}
+        />
 
         {/* Setup Screen: Hide header too */}
         <Stack.Screen name="setup" options={{ headerShown: false }} />
