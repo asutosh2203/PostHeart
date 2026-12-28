@@ -7,7 +7,7 @@ export const FONT = {
   heavy: "Nunito_800ExtraBold",
 };
 
-export const BRAND = "#E8567F"; // used when no theme is known (same pink family as the sign-in screen)
+export const BRAND = "#6F9891"; // sage: used when no theme is known (same as the logo and sign-in screen)
 export const BG = "#F4F0EA";
 export const INK = "#2D3436";
 export const MUTED = "#8A8F93";
