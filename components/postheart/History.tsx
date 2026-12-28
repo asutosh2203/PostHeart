@@ -51,7 +51,7 @@ export default function History({
   if (items.length === 0) {
     return (
       <View style={s.empty}>
-        <Text style={s.emptyText}>Let's make history together</Text>
+        <Text style={s.emptyText}>Let&apos;s make history together</Text>
       </View>
     );
   }
