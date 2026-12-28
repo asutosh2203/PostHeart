@@ -37,6 +37,7 @@ import {
   UIManager,
   View,
 } from "react-native";
+import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 const { SharedStorage } = NativeModules;
 
@@ -79,27 +80,13 @@ export default function HomeScreen() {
     Nunito_800ExtraBold,
   });
   const insets = useSafeAreaInsets();
+  const kbOpen = useKeyboardState((k) => k.isVisible);
 
-  // Lift the composer by how far the keyboard really overlaps the screen. Measuring the overlap works whether or not the
-  // window already resized, and ignoring tiny "keyboards" (the hardware-keyboard toolbar) avoids a stuck gap under the composer.
-  const rootRef = useRef<View>(null);
-  const [kb, setKb] = useState(0);
   // Touching anything outside the composer drops focus from the text box and closes any open tray.
   const dismiss = () => {
     Keyboard.dismiss();
     setTray("none");
   };
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", (e) => {
-      if (e.endCoordinates.height < 150) return setKb(0);
-      rootRef.current?.measureInWindow((_x, y, _w, h) => setKb(Math.max(0, y + h - e.endCoordinates.screenY)));
-    });
-    const hide = Keyboard.addListener("keyboardDidHide", () => setKb(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
 
   const [note, setNote] = useState("");
   const [myName, setMyName] = useState("");
@@ -329,8 +316,9 @@ export default function HomeScreen() {
   const accent = getTheme(theme || liveMessage.theme)?.accent ?? BRAND;
 
   return (
-    <View ref={rootRef} collapsable={false} style={{ flex: 1, backgroundColor: BG }}>
-      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: kb > 0 ? kb + 8 : Math.max(insets.bottom, 12), paddingHorizontal: 16 }}>
+    // keyboard-controller reads the real IME insets, which RN's own events get wrong under edge-to-edge on Android 15.
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: BG }}>
+      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12), paddingHorizontal: 16 }}>
         <View onTouchStart={dismiss} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <Text style={{ fontFamily: FONT.heavy, fontSize: 24, color: INK }}>PostHeart</Text>
           <View style={{ backgroundColor: "#fff", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: "#EFE9E1" }}>
@@ -358,11 +346,11 @@ export default function HomeScreen() {
           </View>
         ) : (
           <View style={{ flex: 1, justifyContent: "center" }} onTouchStart={dismiss} {...heroPan.panHandlers}>
-            <NoteHero note={liveMessage} />
-            <Pressable onPress={() => goHistory(true)} style={{ alignItems: "center", paddingVertical: 12, marginTop: 8 }} accessibilityLabel="Show earlier notes">
+            <NoteHero note={liveMessage} tight={kbOpen} />
+            {!kbOpen && <Pressable onPress={() => goHistory(true)} style={{ alignItems: "center", paddingVertical: 12, marginTop: 8 }} accessibilityLabel="Show earlier notes">
               <Ionicons name="chevron-up" size={20} color={MUTED} />
               <Text style={{ fontFamily: FONT.bold, fontSize: 12, color: MUTED }}>Earlier notes</Text>
-            </Pressable>
+            </Pressable>}
           </View>
         )}
 
@@ -377,9 +365,8 @@ export default function HomeScreen() {
           setTheme={setTheme}
           sticker={selectedSticker}
           setSticker={setSelectedSticker}
-          onBlur={() => setKb(0)}
         />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

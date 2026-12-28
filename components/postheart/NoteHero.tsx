@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { THEME_ART, STICKER_ART } from "./art";
-import { FONT, getTheme } from "./tokens";
+import { BRAND, FONT, getTheme } from "./tokens";
 
 export interface LiveNote {
   type: string;
@@ -19,10 +19,12 @@ const signature = (s: string) => (s ? `— ${s.replace(/^—\s*/, "")}` : "");
 export default function NoteHero({
   note,
   compact,
+  tight,
   onPress,
 }: {
   note: LiveNote;
   compact?: boolean;
+  tight?: boolean; // keyboard open: keep the art large and shrink the text instead
   onPress?: () => void;
 }) {
   const theme = getTheme(note.theme);
@@ -49,23 +51,23 @@ export default function NoteHero({
   }
 
   return (
-    <View>
-      <View style={s.caption}>
-        <View style={[s.dot, { backgroundColor: theme?.accent ?? "#E8567F" }]} />
+    <View style={{ flexShrink: 1 }}>
+      {!tight && <View style={s.caption}>
+        <View style={[s.dot, { backgroundColor: theme?.accent ?? BRAND }]} />
         <Text style={s.captionText}>On the home screen now</Text>
-      </View>
-      <View style={[s.shadow, { backgroundColor: panel }]}>
+      </View>}
+      <View style={[s.shadow, { backgroundColor: panel, flexShrink: 1 }]}>
         <View style={s.clip}>
           {art ? (
-            <Image source={art.card} style={s.art} resizeMode="cover" />
+            <Image source={art.card} style={[s.art, tight && s.artTight]} resizeMode="cover" />
           ) : (
-            <View style={[s.art, { backgroundColor: theme?.art ?? "#F1EDE7" }]} />
+            <View style={[s.art, tight && s.artTight, { backgroundColor: theme?.art ?? "#F1EDE7" }]} />
           )}
-          <View style={s.panel}>
+          <View style={[s.panel, tight && s.panelTight]}>
             {sticker ? (
               <Image source={sticker} style={s.sticker} resizeMode="contain" />
             ) : (
-              <Text style={[s.text, { color: ink }]}>{note.text}</Text>
+              <Text style={[s.text, tight && s.textTight, { color: ink }]}>{note.text}</Text>
             )}
             <View style={[s.rule, { backgroundColor: ink }]} />
             <View style={s.footer}>
@@ -94,8 +96,12 @@ const s = StyleSheet.create({
     shadowRadius: 12,
     elevation: 3,
   },
-  clip: { borderRadius: 27, overflow: "hidden" },
-  art: { width: "100%", height: 210 },
+  // The art gives up height first (e.g. when the keyboard is open); the text panel never shrinks.
+  clip: { borderRadius: 27, overflow: "hidden", flexShrink: 1 },
+  art: { width: "100%", height: 210, flexShrink: 1, minHeight: 56 },
+  artTight: { height: 150, minHeight: 130 },
+  panelTight: { paddingTop: 12, paddingBottom: 12 },
+  textTight: { fontSize: 21, lineHeight: 28 },
   panel: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 18 },
   text: { fontFamily: FONT.note, fontSize: 30, lineHeight: 42 },
   sticker: { width: 110, height: 110, alignSelf: "center", marginVertical: 4 },
