@@ -55,7 +55,7 @@ export default function NoteHero({
               <Text numberOfLines={1} style={[s.miniSongText, { color: ink }]}>{song.name}</Text>
             </View>
           )}
-          <Text style={[s.meta, { color: ink, fontSize: 12 }]}>{signature(note.sender)}  ·  {note.time}</Text>
+          <Text style={[s.meta, { color: ink, fontSize: 12 }, songOnly && { marginTop: 6 }]}>{signature(note.sender)}  ·  {note.time}</Text>
         </View>
         <Ionicons name="chevron-down" size={20} color={ink} style={{ opacity: 0.6 }} />
       </Pressable>
