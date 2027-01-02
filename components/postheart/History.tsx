@@ -5,8 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { THEME_ART, STICKER_ART } from "./art";
 import { Song } from "./songs";
-import SpotifyMark, { isDark } from "./SpotifyMark";
-import { ageFade, clockTime, dayLabel, FONT, getTheme, INK, MUTED } from "./tokens";
+import SpotifyMark, { isDark, SMALL_MARK } from "./SpotifyMark";
+import { ageFade, clockTime, dayLabel, FONT, getTheme, INK, MUTED, signature } from "./tokens";
 
 export interface HistoryItem {
   id: string;
@@ -36,6 +36,7 @@ function NoteRow({ r, onOpen }: { r: Extract<Row, { kind: "note" }>; onOpen: (it
   const sticker = item.type === "sticker" ? STICKER_ART[item.content ?? ""] : undefined;
   // A near-white note colour (the dark theme) would vanish on the white row.
   const ink = theme && !isDark(theme.panel) ? theme.text : INK;
+  const songOnly = !!item.song && item.type !== "sticker" && !item.text?.trim();
   const release = () => Animated.timing(fill, { toValue: 0, duration: 150, useNativeDriver: false }).start();
   const bg = fill.interpolate({ inputRange: [0, 1], outputRange: ["#FFFFFF", "#EDE7DD"] });
 
@@ -53,7 +54,6 @@ function NoteRow({ r, onOpen }: { r: Extract<Row, { kind: "note" }>; onOpen: (it
         <View style={{ opacity: fade.thumb }}>
           {art ? <Image source={art.thumb} style={s.thumb} /> : <View style={[s.thumb, { backgroundColor: "#EDE7DD" }]} />}
         </View>
-        <View style={[s.bullet, { backgroundColor: item.color ?? theme?.accent ?? MUTED, opacity: fade.thumb }]} />
         <View style={{ flex: 1, opacity: fade.text }}>
           {sticker ? (
             <Image source={sticker} style={{ width: 36, height: 36 }} />
@@ -62,11 +62,11 @@ function NoteRow({ r, onOpen }: { r: Extract<Row, { kind: "note" }>; onOpen: (it
           ) : null}
           {item.song && item.type !== "sticker" && (
             <View style={s.songLine}>
-              <SpotifyMark bg="#FFFFFF" />
+              <SpotifyMark bg="#FFFFFF" style={SMALL_MARK} />
               <Text numberOfLines={1} style={[s.songName, { color: ink }]}>{item.song.name}</Text>
             </View>
           )}
-          <Text style={[s.sender, { color: item.color ?? INK }]}>{item.sender}</Text>
+          <Text style={[s.sender, songOnly && s.senderUnderSong, { color: item.color ?? INK }]}>{signature(item.sender)}</Text>
         </View>
         <Text style={[s.time, { opacity: fade.text }]}>{clockTime(date)}</Text>
       </Animated.View>
@@ -163,10 +163,10 @@ const s = StyleSheet.create({
   last: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24, paddingBottom: 16 },
   line: { borderBottomWidth: 1, borderBottomColor: "#DCD3C7" },
   thumb: { width: 52, height: 52, borderRadius: 14 },
-  bullet: { width: 8, height: 8, borderRadius: 4 },
   songLine: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
   songName: { flexShrink: 1, fontFamily: FONT.bold, fontSize: 13 },
   sender: { fontFamily: FONT.bold, fontSize: 11, marginTop: 2, opacity: 0.8 },
+  senderUnderSong: { marginTop: 6 },
   time: { fontFamily: FONT.body, fontSize: 12, color: MUTED, alignSelf: "flex-start", marginTop: 4 },
   text: { fontFamily: FONT.note, fontSize: 17, lineHeight: 22 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },

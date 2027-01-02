@@ -33,6 +33,9 @@ export const clockTime = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit"
 export const fullWhen = (d: Date) =>
   `${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${clockTime(d)}`;
 
+// Display form of a stored sender ("— Name"): a round mark instead of the dash. Only for display: the stored string stays as is.
+export const signature = (s?: string | null) => (s ? `• ${s.replace(/^—\s*/, "")}` : "");
+
 // D-23: a post sent with no theme keeps the current one, but history never stored it. Give each such entry the theme of the nearest older themed entry (list is newest first).
 export const carryThemes = <T extends { theme?: string | null }>(newestFirst: T[]): T[] => {
   let cur: string | null | undefined;

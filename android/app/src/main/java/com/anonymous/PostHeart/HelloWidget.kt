@@ -233,7 +233,7 @@ private fun buildViews(context: Context, layoutRes: Int, compact: Boolean, noteW
         views.setTextColor(R.id.widget_signature, meta)
         views.setTextColor(R.id.widget_timestamp, meta)
         views.setTextViewText(R.id.widget_timestamp, timeText)
-        views.setTextViewText(R.id.widget_signature, senderText.removePrefix("\u2014 ").let { if (it.isEmpty()) "" else "\u2014 $it" })
+        views.setTextViewText(R.id.widget_signature, senderText.removePrefix("\u2014 ").let { if (it.isEmpty()) "" else "\u2022 $it" })
 
     } catch (e: Exception) {
         // Fallback: If parsing fails, show raw string with standard size

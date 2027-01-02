@@ -20,7 +20,7 @@ import { STICKER_ART, THEME_ART } from "./art";
 import { HistoryItem } from "./History";
 import { openSong } from "./NoteHero";
 import SpotifyMark, { isDark } from "./SpotifyMark";
-import { BRAND, FONT, fullWhen, getTheme, INK } from "./tokens";
+import { BRAND, FONT, fullWhen, getTheme, INK, signature } from "./tokens";
 
 type Phase = "idle" | "sending" | "sent" | "failed";
 
@@ -30,7 +30,6 @@ const hexA = (hex: string, a: number) => {
 };
 // RN does not scale line heights with the system font size, so do it here.
 const lh = (n: number) => Math.round(n * Math.max(1, PixelRatio.getFontScale()));
-const signature = (s?: string) => (s ? `— ${s.replace(/^—\s*/, "")}` : "");
 
 // D-22: long-press a history row to open its details. Your own notes get "Send again".
 export default function NoteSheet({
