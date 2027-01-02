@@ -55,6 +55,34 @@
                 android:scaleType="fitStart"
                 android:visibility="gone" />
 
+            <!-- Song-only post: music icon and the song name where the note goes. -->
+            <LinearLayout
+                android:id="@+id/widget_song_only"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/widget_song_only_icon"
+                    android:layout_width="16dp"
+                android:layout_height="15dp"
+                    android:src="@drawable/ic_spotify_black"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/widget_song_only_name"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="3"
+                    android:ellipsize="end"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
             <ImageView
                 android:id="@+id/widget_sticker"
                 android:layout_width="44dp"
@@ -64,6 +92,35 @@
                 android:visibility="gone"
                 android:importantForAccessibility="no" />
         </FrameLayout>
+
+        <!-- Note + song: just a music icon and the song name. -->
+        <LinearLayout
+            android:id="@+id/widget_song_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/widget_song_row_icon"
+                android:layout_width="16dp"
+                android:layout_height="15dp"
+                android:src="@drawable/ic_spotify_black"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/widget_song_row_name"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <RelativeLayout
             android:layout_width="match_parent"

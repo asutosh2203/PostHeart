@@ -3,6 +3,7 @@ import { ExpoRoot } from "expo-router";
 import messaging from "@react-native-firebase/messaging";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NativeModules } from "react-native";
+import { THEMES } from "./utils/utils";
 
 const { SharedStorage } = NativeModules;
 
@@ -26,13 +27,25 @@ messaging().setBackgroundMessageHandler(async (remoteMessage) => {
       hour12: true,
     });
     // 2. Reconstruct the JSON for the Widget
+    // Same colours the app puts in its own payload: the widget has no theme table.
+    const themeDef = THEMES.find((t) => t.id === (data.theme || "light"));
     const payload = JSON.stringify({
-      text: data.text || "New Note!",
-      time: cleanTime || "Just now", // We might calculate time fresh here
+      // A song-only post has no note text; keep it empty instead of a placeholder.
+      text: data.type === "song" ? "" : data.text || "New Note!",
+      time: cleanTime || "Just now",
+      ts: dateObj.getTime(),
       sender: data.sender || "",
       theme: data.theme || "light",
       type: data.type || "text",
       content: data.content || "",
+      panel: themeDef?.panel,
+      textColor: themeDef?.text,
+      // FCM data values are strings, so the song arrives flattened.
+      songId: data.songId || "",
+      songName: data.songName || "",
+      songArtists: data.songArtists || "",
+      songArt: data.songArt || "",
+      songUrl: data.songUrl || "",
     });
 
     // 3. Wake up the Native Bridge

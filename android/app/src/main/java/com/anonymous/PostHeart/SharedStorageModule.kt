@@ -24,15 +24,20 @@ class SharedStorageModule(reactContext: ReactApplicationContext) : ReactContextB
         editor.putString("appData", message)
         editor.apply()
 
-        // 3. Wake up the Widget to read the new note
-        val intent = Intent(reactApplicationContext, HelloWidget::class.java)
-        intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        
-        // Get IDs of all widgets (in case user added 2 of them)
-        val widgetManager = AppWidgetManager.getInstance(reactApplicationContext)
-        val ids = widgetManager.getAppWidgetIds(ComponentName(reactApplicationContext, HelloWidget::class.java))
-        
-        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-        reactApplicationContext.sendBroadcast(intent)
+        // 3. Fetch the song cover off the main thread (if the post has one), THEN wake up the widget
+        //    so it never draws new text with the previous song's art.
+        val ctx = reactApplicationContext
+        Thread {
+            SongArt.sync(ctx, message)
+            val intent = Intent(ctx, HelloWidget::class.java)
+            intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+
+            // Get IDs of all widgets (in case user added 2 of them)
+            val widgetManager = AppWidgetManager.getInstance(ctx)
+            val ids = widgetManager.getAppWidgetIds(ComponentName(ctx, HelloWidget::class.java))
+
+            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+            ctx.sendBroadcast(intent)
+        }.start()
     }
 }
