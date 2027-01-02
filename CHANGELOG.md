@@ -11,6 +11,7 @@ User-visible changes only. Decision numbers are in brackets (see `docs/DECISIONS
 - Stickers and songs cannot be sent together (D-10).
 - Song posts reach the widget even when the app is closed (D-7, D-12).
 - Widget notes are now centred, so short notes no longer sit in the top-left corner (D-20).
+- Server data rules tightened (D-21): no app update needed, but creating a couple whose code already exists now fails and asks you to try again.
 
 Existing users: install the new APK over the old one. Both partners need it to see songs; an old app cannot show a song-only post.
 
