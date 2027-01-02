@@ -17,11 +17,13 @@ Where the project is and where it is going. Keep the headings stable. When a sto
 | Documentation system | README, changelog, decisions, roadmap, release checklist | `546e359` |
 | Widget note centring | Notes centred on every widget size, including the plain-text fallback (D-20) | `161b440` |
 | Firestore security rules | Rules in the repo and deployed on 2027-01-02 (D-21) | `120259c` |
+| Note details and Send again | Press and hold a history row for a details sheet; your own notes can be sent again. Sender shown as "• Name" (also on the widget), theme-coloured names, smaller list icons (D-22 to D-25) | `2ed8fad`, `5ffa694`, `6a16622` |
 
 ## Now
 
 - Send one real note each way and confirm it arrives: the new rules were checked on the emulator and with a throwaway couple, and the real app was only opened (reads) on the tester phone.
 - Verify the CI build `v1.0.30` installs over the local build the partner runs, and that notes and pushes still arrive with the CI `google-services.json` secret.
+- Test Send again with a real write and offline: the sheet and the send states were only tested with dummy data and the real history (no note was sent again), so the batch write, the server check and the offline path are unverified. Use a throwaway couple.
 - Confirm the killed-app push carries a song (only the tap on the widget has been confirmed on the partner's phone).
 
 ## Next: the next release
