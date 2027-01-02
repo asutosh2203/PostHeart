@@ -10,13 +10,13 @@ import {
 } from "@expo-google-fonts/nunito";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  addDoc,
   collection,
   doc,
   deleteField,
   FieldPath,
   FieldValue,
   getDoc,
+  getDocFromServer,
   getFirestore,
   limit,
   onSnapshot,
@@ -25,6 +25,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from "@react-native-firebase/firestore";
 import messaging from "@react-native-firebase/messaging";
 import { useFonts } from "expo-font";
@@ -48,10 +49,11 @@ const { SharedStorage } = NativeModules;
 
 import AccountSheet from "@/components/postheart/AccountSheet";
 import Composer, { Tray } from "@/components/postheart/Composer";
-import History from "@/components/postheart/History";
+import History, { HistoryItem } from "@/components/postheart/History";
 import NoteHero from "@/components/postheart/NoteHero";
+import NoteSheet from "@/components/postheart/NoteSheet";
 import { Song, songFields } from "@/components/postheart/songs";
-import { BG, BRAND, FONT, getTheme, INK, MUTED } from "@/components/postheart/tokens";
+import { BG, BRAND, carryThemes, FONT, getTheme, INK, MUTED } from "@/components/postheart/tokens";
 import { THEMES, getColorForSender } from "@/utils/utils";
 
 interface Payload {
@@ -124,6 +126,7 @@ export default function HomeScreen() {
   const [showHistory, setShowHistory] = useState(false);
 
   const [accountOpen, setAccountOpen] = useState(false);
+  const [sheetItem, setSheetItem] = useState<HistoryItem | null>(null); // the note opened by a long-press (the item itself, so list updates cannot change it)
   const noteUnsub = useRef<(() => void) | null>(null);
   const histUnsub = useRef<(() => void) | null>(null);
 
@@ -241,7 +244,7 @@ export default function HomeScreen() {
           const item = { id: d.id, ...d.data() };
           return { ...item, color: getColorForSender(item.sender) };
         });
-        setHistory(rows);
+        setHistory(carryThemes(rows));
         setHistLoading(false);
       }
     });
@@ -326,6 +329,44 @@ export default function HomeScreen() {
     setAccountOpen(true);
   };
 
+  // One write path for every new post (Send and Send again). One batch: the live note and its history entry land together or not at all.
+  const publish = async (code: string, payload: Payload, tagged: Song | null) => {
+    if (tagged) payload.song = tagged;
+    const batch = writeBatch(db);
+    // The note doc is merged, so a post without a song must clear the previous one.
+    batch.set(doc(db, "couples", code), tagged ? payload : { ...payload, song: deleteField() }, { merge: true });
+    batch.set(doc(collection(db, "couples", code, "history")), payload);
+    await batch.commit();
+  };
+
+  // D-22: send one of your own old notes again as a new post. Throws on failure so the sheet can show it.
+  const handleResend = async (item: HistoryItem) => {
+    const isSticker = item.type === "sticker";
+    const tagged = !isSticker && item.song ? item.song : null;
+    const text = item.text ?? "";
+    if (!coupleCode || item.sender !== SENDER) throw new Error("not your note");
+    if (!isSticker && !text.trim() && !tagged) throw new Error("empty note"); // a post is a note, a song, or both: never neither
+    // Offline, a write never resolves: it queues and lands later, so "Try again" would post twice. Prove the server answers first.
+    await Promise.race([
+      getDocFromServer(doc(db, "couples", coupleCode)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("offline")), 5000)),
+    ]);
+    const payload: Payload = {
+      type: isSticker ? "sticker" : text.trim() ? "text" : "song",
+      sender: SENDER,
+      timestamp: serverTimestamp(),
+      text,
+    };
+    if (isSticker) payload.content = item.content;
+    if (item.theme) payload.theme = item.theme;
+    await publish(coupleCode, payload, tagged);
+  };
+
+  const openNote = (item: HistoryItem) => {
+    dismiss();
+    setSheetItem(item);
+  };
+
   const handleSend = async () => {
     if (!coupleCode) return;
 
@@ -334,9 +375,6 @@ export default function HomeScreen() {
     if (!isSticker && !hasText && !song) return; // a post is a note, a song, or both: never neither
 
     try {
-      const noteRef = doc(db, "couples", coupleCode);
-      const historyRef = collection(db, "couples", coupleCode, "history");
-
       const payload: Payload = {
         type: isSticker ? "sticker" : hasText ? "text" : "song",
         sender: SENDER,
@@ -354,12 +392,7 @@ export default function HomeScreen() {
         payload.theme = theme;
       }
 
-      const tagged = !isSticker && song ? song : null; // stickers never carry a song
-      if (tagged) payload.song = tagged;
-
-      // The note doc is merged, so a post without a song must clear the previous one.
-      await setDoc(noteRef, tagged ? payload : { ...payload, song: deleteField() }, { merge: true });
-      await addDoc(historyRef, payload);
+      await publish(coupleCode, payload, !isSticker && song ? song : null); // stickers never carry a song
 
       setNote("");
       setSelectedSticker(null);
@@ -412,6 +445,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1 }}>
               <History
                 items={history}
+                onOpen={openNote}
                 loadingMore={histLoading}
                 onEnd={() => {
                   if (hasMore && !histLoading) {
@@ -448,6 +482,13 @@ export default function HomeScreen() {
           coupleCode={coupleCode}
         />
       </View>
+      <NoteSheet
+        item={sheetItem}
+        mine={sheetItem?.sender === SENDER}
+        onClose={() => setSheetItem(null)}
+        onResend={handleResend}
+        onSent={() => goHistory(false)}
+      />
       <AccountSheet visible={accountOpen} code={coupleCode} name={myName} onClose={() => setAccountOpen(false)} onLogout={logout} />
     </KeyboardAvoidingView>
   );

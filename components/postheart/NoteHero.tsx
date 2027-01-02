@@ -3,8 +3,8 @@ import React from "react";
 import { Image, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { THEME_ART, STICKER_ART } from "./art";
 import { Song } from "./songs";
-import SpotifyMark from "./SpotifyMark";
-import { BRAND, FONT, getTheme } from "./tokens";
+import SpotifyMark, { SMALL_MARK } from "./SpotifyMark";
+import { BRAND, FONT, getTheme, signature } from "./tokens";
 
 export interface LiveNote {
   type: string;
@@ -16,9 +16,8 @@ export interface LiveNote {
   song?: Song | null;
 }
 
-const openSong = (song: Song) => Linking.openURL(song.url).catch(() => {});
+export const openSong = (song: Song) => Linking.openURL(song.url).catch(() => {});
 
-const signature = (s: string) => (s ? `— ${s.replace(/^—\s*/, "")}` : "");
 
 // The live note. Full = theme art over a solid text panel (same look as the widget). Compact = history header strip.
 export default function NoteHero({
@@ -52,7 +51,7 @@ export default function NoteHero({
           )}
           {song && (
             <View style={s.miniSong}>
-              <SpotifyMark bg={panel} />
+              <SpotifyMark bg={panel} style={SMALL_MARK} />
               <Text numberOfLines={1} style={[s.miniSongText, { color: ink }]}>{song.name}</Text>
             </View>
           )}
