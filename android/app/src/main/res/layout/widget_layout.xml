@@ -34,6 +34,8 @@
 
             <TextView
                 android:id="@+id/widget_note"
+                android:gravity="center"
+                android:layout_gravity="center_vertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                                 android:textSize="19sp"
@@ -47,6 +49,7 @@
                 android:id="@+id/widget_note_image"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
                 android:adjustViewBounds="true"
                 android:scaleType="fitStart"
                 android:visibility="gone" />

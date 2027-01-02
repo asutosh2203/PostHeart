@@ -10,6 +10,7 @@ import android.text.style.TypefaceSpan
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
+import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
@@ -283,6 +284,7 @@ private fun renderNote(context: Context, text: String, color: Int, maxLines: Int
     fun layoutAt(sizeSp: Float): StaticLayout {
         paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, metrics)
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER) // D-20: notes are centred in the widget
             .setMaxLines(maxLines)
             .setEllipsize(TextUtils.TruncateAt.END)
             .setLineSpacing(0f, 1.05f)
