@@ -30,15 +30,16 @@ const STICKERS = [
   { id: "sticker_catsad", label: "😿" },
 ];
 
+// Fallback sender colours: each is at least 4.5:1 on the white list row.
 const textColors = [
-  "#D96E52",
-  "#C15572",
-  "#D88948",
+  "#AB5741",
+  "#B24E69",
+  "#996133",
   "#3A7E6F",
   "#3F6596",
   "#6A4BA6",
   "#B03E54",
-  "#A07A52",
+  "#8A6947",
   "#2C747C",
   "#3B7992",
 ];
