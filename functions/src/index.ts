@@ -4,6 +4,8 @@ import * as logger from "firebase-functions/logger";
 
 admin.initializeApp();
 
+export { searchTracks } from "./songs";
+
 // Use the V2 trigger "onDocumentWritten"
 export const onNoteWritten = onDocumentWritten(
   "couples/{coupleCode}",
@@ -17,9 +19,12 @@ export const onNoteWritten = onDocumentWritten(
     if (!newData) return;
 
     const senderName = newData.sender || "Partner";
-    const noteText = newData.text || "New Note!";
     const theme = newData.theme || "light";
     const type = newData.type || "text";
+    // A song-only post has no note text; keep it empty instead of a placeholder.
+    const noteText = type === "song" ? "" : newData.text || "New Note!";
+    // Stickers never carry a song. FCM data values must be strings, so it is flattened.
+    const song = type === "sticker" ? null : newData.song;
     const content = newData.content || "";
 
     // The tokens map
@@ -39,6 +44,11 @@ export const onNoteWritten = onDocumentWritten(
         theme: theme,
         type: type,
         content: content,
+        songId: song?.id || "",
+        songName: song?.name || "",
+        songArtists: song?.artists || "",
+        songArt: song?.art || "",
+        songUrl: song?.url || "",
         // Use simple string for time to avoid parsing issues on client
         time: new Date().toISOString(),
         click_action: "FLUTTER_NOTIFICATION_CLICK",
