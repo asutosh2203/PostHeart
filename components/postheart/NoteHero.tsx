@@ -16,7 +16,7 @@ export interface LiveNote {
   song?: Song | null;
 }
 
-const openSong = (song: Song) => Linking.openURL(song.url).catch(() => {});
+export const openSong = (song: Song) => Linking.openURL(song.url).catch(() => {});
 
 const signature = (s: string) => (s ? `— ${s.replace(/^—\s*/, "")}` : "");
 

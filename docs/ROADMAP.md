@@ -55,6 +55,5 @@ Theme: lock down and tidy what the song release exposed. Nothing here is started
 
 ## Ideas, not committed
 
-- Send it again: tap an old note to send it again (D-19). **Maybe, undecided: we decide whether and how when it comes up.**
 - A regenerated theme art set from an image generator. **Maybe, undecided: we decide whether and how when it comes up.**
 - iOS support with WidgetKit. **Maybe, undecided: we decide whether and how when it comes up.**
