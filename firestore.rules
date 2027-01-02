@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// D-21: there is no sign-in, so the couple code is the only secret. A couple is reachable
+// only by its exact path, never listed, never deleted, and writes must have the shape the app sends.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function codeOk(code) {
+      return code.matches('[A-Z0-9]{6}');
+    }
+
+    function str(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function songOk(s) {
+      return s is map
+        && s.keys().hasOnly(['id', 'name', 'artists', 'art', 'url'])
+        && s.keys().hasAll(['id', 'name', 'artists', 'art', 'url'])
+        && str(s.id, 64) && str(s.name, 300) && str(s.artists, 300)
+        && str(s.art, 500) && (s.art == '' || s.art.matches('https://.*'))
+        && str(s.url, 500) && s.url.matches('https://open\\.spotify\\.com/.*');
+    }
+
+    // d is the resulting document, a is the set of keys this write touches.
+    function fieldsOk(d, a) {
+      return (!a.hasAny(['text']) || str(d.text, 200))
+        && (!a.hasAny(['sender']) || str(d.sender, 60))
+        && (!a.hasAny(['type']) || d.type in ['text', 'sticker', 'song'])
+        && (!a.hasAny(['theme']) || str(d.theme, 40))
+        && (!a.hasAny(['content']) || str(d.content, 40))
+        && (!a.hasAny(['timestamp']) || d.timestamp == request.time)
+        && (!a.hasAny(['song']) || !('song' in d) || songOk(d.song))
+        && (!a.hasAny(['tokens']) || (d.tokens is map && d.tokens.size() <= 10));
+    }
+
+    match /couples/{code} {
+      allow get: if codeOk(code);
+      allow list: if false;
+      allow delete: if false;
+
+      allow create: if codeOk(code)
+        && request.resource.data.keys().hasOnly(['created', 'text', 'sender'])
+        && request.resource.data.keys().hasAll(['created', 'text', 'sender'])
+        && request.resource.data.created is timestamp
+        && str(request.resource.data.text, 200)
+        && request.resource.data.sender == '— System';
+
+      // Only the keys the app writes may change; older documents may carry other keys untouched.
+      allow update: if codeOk(code)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['text', 'sender', 'type', 'theme', 'content', 'timestamp', 'song', 'tokens'])
+        && fieldsOk(request.resource.data, request.resource.data.diff(resource.data).affectedKeys());
+
+      match /history/{id} {
+        allow get: if codeOk(code);
+        allow list: if codeOk(code) && request.query.limit <= 500;
+        allow update, delete: if false;
+
+        allow create: if codeOk(code)
+          && request.resource.data.keys().hasOnly(['text', 'sender', 'type', 'theme', 'content', 'timestamp', 'song'])
+          && request.resource.data.keys().hasAll(['text', 'sender', 'type', 'timestamp'])
+          && fieldsOk(request.resource.data, request.resource.data.keys().toSet());
+      }
+    }
+  }
+}

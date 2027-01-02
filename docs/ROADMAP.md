@@ -27,7 +27,7 @@ Theme: lock down and tidy what the song release exposed. Nothing here is started
 
 | Item | State |
 |---|---|
-| P1: Firestore security rules in the repo, with per-couple access | not started |
+| P1: Firestore security rules in the repo (D-21) | written and tested on the emulator; deploy pending |
 | P2: Decide the release version (gradle says 3.2.0, `app.json` says 1.0.0) and bump it | not started |
 | P3: Confirm the killed-app push with a song on two real phones | not started |
 | P4: Refresh the README screenshots (they show the old UI) | done (2027-01-02, with the docs commit) |
@@ -42,7 +42,7 @@ Theme: lock down and tidy what the song release exposed. Nothing here is started
 
 ## Backlog
 
-- **Firestore rules are not in the repo and are not locked down per couple.** Where: the Firebase project, no `firestore.rules`. Found by: a test write in the song work. Confirmed. Possible fix: add rules and either anonymous auth or a per-couple secret. (Details are in the local handoff, not here.)
+- **Firestore rules (D-21) are written and tested but not yet deployed,** so the live project is unchanged until they are. Even deployed, the couple code stays the only secret. Possible follow-ups: a longer, securely random code (the current one is 6 characters from `Math.random`), and Firebase App Check.
 - **`onNoteWritten` pushes to the partner on every write to the couple document,** including token changes such as log out, so the last note can be re-sent. Where: `functions/src/index.ts`. Confirmed earlier. The owner chose not to fix it yet. Possible fix: push only when the note or timestamp changed.
 - **Song metadata and art URLs are stored in Firestore with each post.** Spotify's Terms may not allow persistent copies. Unverified. Possible fix: store only the track id and fetch details for display.
 - **CI uses Node 18 but React Native 0.81 needs 20.19.4 or newer.** Where: `.github/workflows/android.yml`. Builds still pass with warnings. Confirmed. Possible fix: move to Node 22.
