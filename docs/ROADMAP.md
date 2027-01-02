@@ -1,0 +1,60 @@
+# PostHeart roadmap
+
+Where the project is and where it is going. Keep the headings stable. When a story finishes, mark it done and remove or update the backlog line it resolves.
+
+## Done
+
+| Milestone | Scope | Commit(s) |
+|---|---|---|
+| Widget opens the app | Tapping the widget opens PostHeart | `2a54bb1` |
+| Stacked card widget | 17 themes, compact 2×2 layout | `723e4a4` |
+| Home screen revamp | Note-first home, history, sender on the compact widget (D-1 to D-3) | `026c545` |
+| Brand refresh | New launcher icon, splash and notification icon | `9ec99c1` |
+| Keyboard fix | Composer stays above the keyboard on Android 15 | `f28ab51` |
+| New login | Restyled sign-in and the "your code" screen | `568ac86` |
+| Log out | Account sheet with Log out (D-8) | `a02f8de` |
+| Song tagging | Server (`searchTracks`, push fields), app UI, widget layouts (D-10 to D-18). Release `v1.0.30` | `e7fafd7`, `256c373`, `4f80478`, `b74a40b`, `f81c5b7` |
+
+## Now
+
+- Docs system just added (this file, `CHANGELOG.md`, `docs/DECISIONS.md`, `RELEASE_CHECKLIST.md`), awaiting the owner's review.
+- Verify the CI build `v1.0.30` installs over the local build the partner runs, and that notes and pushes still arrive with the CI `google-services.json` secret.
+- Confirm the killed-app push carries a song (only the tap on the widget has been confirmed on the partner's phone).
+
+## Next: the next release
+
+Theme: lock down and tidy what the song release exposed. Nothing here is started.
+
+| Item | State |
+|---|---|
+| P1: Firestore security rules in the repo, with per-couple access | not started |
+| P2: Decide the release version (gradle says 3.2.0, `app.json` says 1.0.0) and bump it | not started |
+| P3: Confirm the killed-app push with a song on two real phones | not started |
+| P4: Refresh the README screenshots (they show the old UI) | done (2027-01-02, with the docs commit) |
+
+## Before the first public release
+
+- [ ] Choose a licence (the repo is public with no licence today).
+- [ ] Re-audit Spotify: design guidelines, Developer Terms and Policy (effective 2027-01-07), the development-mode user limit, and whether storing song metadata and art URLs in Firestore is allowed (D-12, D-17).
+- [ ] Firestore rules and some form of access control beyond the couple code.
+- [ ] Privacy text reviewed against what the app really contacts and stores.
+- [ ] Remove or hide the dev-only preview route `app/dev-songs.tsx`.
+
+## Backlog
+
+- **Firestore rules are not in the repo and are not locked down per couple.** Where: the Firebase project, no `firestore.rules`. Found by: a test write in the song work. Confirmed. Possible fix: add rules and either anonymous auth or a per-couple secret. (Details are in the local handoff, not here.)
+- **`onNoteWritten` pushes to the partner on every write to the couple document,** including token changes such as log out, so the last note can be re-sent. Where: `functions/src/index.ts`. Confirmed earlier. The owner chose not to fix it yet. Possible fix: push only when the note or timestamp changed.
+- **Song metadata and art URLs are stored in Firestore with each post.** Spotify's Terms may not allow persistent copies. Unverified. Possible fix: store only the track id and fetch details for display.
+- **CI uses Node 18 but React Native 0.81 needs 20.19.4 or newer.** Where: `.github/workflows/android.yml`. Builds still pass with warnings. Confirmed. Possible fix: move to Node 22.
+- **CI builds four ABIs (about 88 MB).** Where: `android/gradle.properties`, `reactNativeArchitectures`. Possible fix: arm64 only for CI.
+- **No automated tests and no test runner.** Only typecheck, lint and live checks exist.
+- **Expo prints dependency version warnings** (for example `expo-system-ui`, `expo-web-browser`). Impact not verified.
+- **Widget song layouts are only checked on an emulator:** the 190 dp threshold (D-13), long song or artist names, the white Spotify icon on the one dark theme panel (`#2A2E4D`), and the real-launcher behaviour on the phones. Unverified.
+- **In-app compact strip shows the song name only** (no artist), unlike the compact widget.
+- **Search results repeat the same song** from different albums. Possible fix: de-duplicate by name and artist.
+
+## Ideas, not committed
+
+- Send it again: tap an old note to send it again (D-19). **Maybe, undecided: we decide whether and how when it comes up.**
+- A regenerated theme art set from an image generator. **Maybe, undecided: we decide whether and how when it comes up.**
+- iOS support with WidgetKit. **Maybe, undecided: we decide whether and how when it comes up.**

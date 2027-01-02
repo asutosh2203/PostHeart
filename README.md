@@ -1,114 +1,88 @@
 # PostHeart ❤️
 
-**A cross-platform mobile app for friends to share notes directly to each other's Home Screen via Native Widgets.**
+**A digital fridge board for two.** One partner writes a note and it shows up on the other's Android home-screen widget.
 
 ![React Native](https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Kotlin](https://img.shields.io/badge/Kotlin-0095D5?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-039BE5?style=for-the-badge&logo=Firebase&logoColor=white)
 ![Expo](https://img.shields.io/badge/Expo-1B1F23?style=for-the-badge&logo=expo&logoColor=white)
 
-## 📖 Overview
+PostHeart is a private app for one couple (or any two people). You pair with a 6-character code. What one of you posts appears in the other's app and on their widget, even when the app is closed.
 
-PostHeart allows partners to pair up via a unique code. Once connected, any text sent from the app instantly updates the **Native Android Widget** on their partner's home screen. It acts like a "digital sticky note" with different pre installed themes on your partner's phone.
+## Features
 
-Unlike typical React Native widget libraries that rely on "screenshotting" views, PostHeart uses a **custom Native Module bridge** written in Kotlin to handle `SharedPreferences` and `BroadcastReceivers` for high-performance, battery-efficient updates.
+- Notes with 17 themes, or a sticker.
+- Optionally attach a Spotify song to a note (or post a song on its own). Tap it on the widget to open it in Spotify.
+- A note-first home screen with history that fades with age.
+- Widget in two sizes (about 2×2 and 4×2) that picks its layout to fit.
+- Push notification and widget update when your partner posts.
+- Log out from the account sheet.
 
----
+Android only. iOS is not supported.
 
-## 📸 Demo
-| App Interface | Home Screen Widget |
-|:---:|:---:|
-| <img src="./screenshot_app.png" width="250"> | <img src="./screenshot_widget.png" width="250"> |
+## Install
 
----
+There is no store listing. Download the APK from the [releases page](https://github.com/asutosh2203/PostHeart/releases), open it on your phone (allow installs from your browser or file manager when asked), then create or join a couple with the code.
 
-## 🛠 Tech Stack
+Both of you need the same or a newer build to see songs: an older app cannot show a song-only post. A new APK installs over the old one and keeps you signed in.
 
-* **Frontend:** React Native (Expo Managed Workflow with Prebuild)
-* **Native Android:** Kotlin, XML Layouts, AppWidgetProvider
-* **Backend:** Firebase Firestore (Real-time listeners)
-* **State Management:** React Hooks & Context
-* **Navigation:** Expo Router (Stack Navigation)
-* **Local Storage:** AsyncStorage (for session persistence)
+## Known issues
 
----
+- **No accounts.** The couple code is the only thing tying you to your notes. Don't post anything you would not want a stranger with your code to read.
+- **Logging out or changing a device can re-send your partner the last note** as a notification. Known; not fixed yet.
+- **Song search needs the internet and a server I run.** If it is down, you can still post notes.
+- **The widget's song layouts are checked on an emulator and two phones only.** Very long song or artist names and unusual launchers are not tested.
 
-## 🧠 Key Engineering Highlights
+## Privacy and network use
 
-### 1. Custom Native Bridge (The "Special Sauce")
-Instead of using heavy third-party libraries, I wrote a custom Native Module to bridge the JavaScript thread and the Android Native thread.
+What the app contacts:
 
-* **JS Side:** React Native sends data via `NativeModules.SharedStorage.set(note)`.
-* **Kotlin Side:**
-    * Intercepts the data.
-    * Writes to Android `SharedPreferences` (native disk storage).
-    * Fires a `BroadcastIntent` to wake up the Widget Provider.
-* **Widget Side:** The `AppWidgetProvider` wakes up, reads from disk, and renders the XML layout instantly.
+- **Firebase** (Google): stores the couple's notes, history, each phone's push token, and names you enter, and delivers pushes.
+- **A PostHeart Cloud Function** (on Firebase): when you search for a song, your search text and couple code go to it, and it asks **Spotify** for matches. Your Spotify account is never used or asked for.
+- **Spotify's image servers:** the widget downloads the album cover of the current song. Tapping a song opens `open.spotify.com` in Spotify or your browser.
 
-### 2. Real-time Sync
-* Uses **Firestore listeners** (`onSnapshot`) to detect changes in the cloud instantly.
-* Architecture handles the "Digital Fridge" concept: both users see the same shared state to ensure synchronization confirmation.
+What is stored on your phone: your couple code and name, the latest note for the widget, and one album cover file (deleted when a post has no song).
 
-### 3. Secure Pairing Logic
-* Implemented a room-based pairing system where users generate or join a unique 6-character alphanumeric code.
-* Gatekeeper logic in `index.tsx` handles redirection/routing based on local auth state.
+What is collected: nothing beyond the above. The app has no analytics, crash reporting or ads.
 
----
+Feedback or problems: [open an issue](https://github.com/asutosh2203/PostHeart/issues).
 
-## 📂 Project Structure
+## How it works
 
-Interesting files for Recruiters/Developers:
+- **Widget bridge.** React Native passes the latest note to a small Kotlin module (`SharedStorageModule`), which saves it in `SharedPreferences` and wakes the widget (`HelloWidget.kt`). The widget draws the note text as an image so it can use the Kalam font.
+- **Sync.** Firestore listeners update the app instantly. Firebase Cloud Messaging wakes the widget when the app is closed (`index.js`), sent by the `onNoteWritten` function.
+- **Pairing.** A couple is a 6-character code; `app/index.tsx` routes to `app/setup.tsx` until one is saved.
+- **Songs.** `searchTracks` (Cloud Function) proxies Spotify's search so the Spotify secret never ships in the APK.
 
-```bash
-├── app/
-│   ├── index.tsx          # Main Dashboard & Gatekeeper Logic
-│   └── setup.tsx          # Pairing/Login Screen
-├── android/app/src/main/java/com/anonymous/PostHeart/
-│   ├── HelloWidget.kt     # NATIVE: The Android Widget Provider logic
-│   ├── SharedStorageModule.kt # NATIVE: The Bridge between JS and Kotlin
-│   └── SharedStoragePackage.kt # NATIVE: React Package registration
-├── android/app/src/main/res/layout/
-│   └── widget_layout.xml  # NATIVE: XML UI definition for the widget
-```
+Design decisions and the reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md). Plans and open issues are in [`docs/ROADMAP.md`](docs/ROADMAP.md). Releases are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
----
+## Run it yourself
 
-## 🚀 How to Run
-### Prerequisites
-* Node.js & npm
-* Android Studio (for Emulator)
-* JDK 17+
+You need Node.js, JDK 17 and the Android SDK (Android Studio), plus your own Firebase project.
 
-### Steps
-#### 1. Clone the Repo:
-```bash
-git clone https://github.com/asutosh2203/PostHeart.git
-cd PostHeart
-```
+1. `npm install`
+2. Create a Firebase project with Firestore and Cloud Messaging, download `google-services.json` into `android/app/` (it is gitignored, never commit it).
+3. Song search only: deploy the functions in `functions/` (needs the Firebase Blaze plan), after setting `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` with `firebase functions:secrets:set`.
+4. Run: `npx expo run:android`
 
-#### 2. Install Dependencies:
-```bash
-npm install
-```
+The `android/` folder is committed and edited by hand, so do not run `expo prebuild`.
 
-#### 3. Firebase setup:
-* Create a project in Firebase Console.
-* Download google-services.json.
-* Place it in the android/app/ directory.
+## Credits
 
-#### 4. Run the App:
-```bash
-npx expo run:android
-```
+Built by [Asutosh](https://asutosh2203.netlify.app), with a lot of help from Claude. Fonts: Kalam and Nunito (Google Fonts). Spotify is a trademark of Spotify AB; PostHeart is not affiliated with Spotify.
 
----
+## Licence
 
-## 🔮 Future Roadmap
-* [ ] iOS Support: Implementing WidgetKit via Swift bridge.
-* [ ] Push Notifications (FCM): To wake up the widget when the app is killed in the background.
-* [ ] Identity System: Device fingerprinting to show "Sent by You" vs "Sent by Partner".
+No licence: all rights reserved. The code is public to read, not to reuse.
 
----
+## Screenshots
 
-Maintained by [Asutosh](https://asutosh2203.netlify.app)  
-Drop a ⭐ if you like where this is going!
+Test data. The app is on a phone, the widget on an emulator's home screen.
+
+**App:** a note with a song, a song on its own, and history.
+
+![The app: a note with a song, a song on its own, and history](./screenshot_app.png)
+
+**Widget:** a note with a song and a song on its own (regular size), and a note with a song (compact 2×2).
+
+![The widget in regular and compact sizes](./screenshot_widget.png)
