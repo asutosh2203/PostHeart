@@ -80,7 +80,7 @@ export default function History({
             <View style={{ opacity: fade.thumb }}>
               {art ? <Image source={art.thumb} style={s.thumb} /> : <View style={[s.thumb, { backgroundColor: "#EDE7DD" }]} />}
             </View>
-            <View style={[s.bullet, { backgroundColor: item.color ?? theme?.accent ?? MUTED, opacity: fade.thumb }]} />
+            <View style={[s.bullet, { backgroundColor: theme?.accent ?? item.color ?? MUTED, opacity: fade.thumb }]} />
             <View style={{ flex: 1, opacity: fade.text }}>
               {sticker ? (
                 <Image source={sticker} style={{ width: 36, height: 36 }} />
@@ -93,7 +93,7 @@ export default function History({
                   <Text numberOfLines={1} style={[s.songName, { color: theme?.text ?? INK }]}>{item.song.name}</Text>
                 </View>
               )}
-              <Text style={[s.sender, { color: item.color ?? INK }]}>{item.sender}</Text>
+              <Text style={[s.sender, { color: theme?.accent ?? item.color ?? INK }]}>{item.sender}</Text>
             </View>
             <Text style={[s.time, { opacity: fade.text }]}>{clockTime(date)}</Text>
           </View>

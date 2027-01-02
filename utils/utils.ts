@@ -30,8 +30,6 @@ const STICKERS = [
   { id: "sticker_catsad", label: "😿" },
 ];
 
-const senderColorMap: Record<string, string> = {};
-
 const textColors = [
   "#D96E52",
   "#C15572",
@@ -45,12 +43,12 @@ const textColors = [
   "#3B7992",
 ];
 
+// Same name, same colour on every launch and every phone: the colour comes from a hash of the name, not from chance.
 function getColorForSender(sender: string) {
-  if (!senderColorMap[sender]) {
-    const randomIndex = Math.floor(Math.random() * textColors.length);
-    senderColorMap[sender] = textColors[randomIndex]!;
-  }
-  return senderColorMap[sender];
+  const name = sender.replace(/^—\s*/, "").trim().toLowerCase();
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return textColors[h % textColors.length]!;
 }
 
 export { THEMES, STICKERS, getColorForSender };
