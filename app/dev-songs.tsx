@@ -8,8 +8,9 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Composer, { Tray } from "@/components/postheart/Composer";
-import History from "@/components/postheart/History";
+import History, { HistoryItem } from "@/components/postheart/History";
 import NoteHero, { LiveNote } from "@/components/postheart/NoteHero";
+import NoteSheet from "@/components/postheart/NoteSheet";
 import { DUMMY_SONGS, Song, songFields } from "@/components/postheart/songs";
 import { BG, FONT, getTheme, INK } from "@/components/postheart/tokens";
 import { THEMES } from "@/utils/utils";
@@ -55,6 +56,7 @@ export default function DevSongs() {
   const insets = useSafeAreaInsets();
   const [live, setLive] = useState<LiveNote>(SCENARIOS["Note + song"]!);
   const [showHistory, setShowHistory] = useState(false);
+  const [sheetItem, setSheetItem] = useState<HistoryItem | null>(null);
   const [note, setNote] = useState("");
   const [sticker, setSticker] = useState<string | null>(null);
   const [song, setSong] = useState<Song | null>(null);
@@ -84,10 +86,18 @@ export default function DevSongs() {
     setTray("none");
   };
 
-  const history = [
-    histItem("1", SCENARIOS["Note + song"]!, "#3A7E6F"),
-    histItem("2", SCENARIOS["Song only"]!, "#6A4BA6"),
-    histItem("3", SCENARIOS["Note only"]!, "#D96E52"),
+  // Every sheet variant: mine = "— You". The resend of "fail" always fails; the others take about a second.
+  const longSong: Song = { id: "dlong", name: "The Long Way Home Through the Rain (Acoustic Version, Remastered Anniversary Edition)", artists: "The Paper Lanterns, Mira Sol, Juniper Vale, The Quiet Harbour Collective", art: DUMMY_SONGS[0]!.art, url: DUMMY_SONGS[0]!.url };
+  const mineBase = { ...base, sender: "— You" };
+  const history: HistoryItem[] = [
+    histItem("1", { ...mineBase, type: "text", text: "Saved you the last bit of chhena poda 💛", theme: "bunny", song: null }, "#C15572"),
+    histItem("2", { ...mineBase, type: "text", text: "Picnic on Sunday? I'll bring the mangoes.", theme: "picnic", song: DUMMY_SONGS[1]! }, "#3A7E6F"),
+    histItem("3", { ...mineBase, type: "sticker", text: "Sent a sticker", content: "sticker_heart", theme: "sunset", song: null }, "#C15572"),
+    histItem("4", { ...mineBase, type: "song", text: "", theme: "bloom", song: DUMMY_SONGS[0]! }, "#6A4BA6"),
+    histItem("5", { ...base, type: "text", text: "Reached home safe. Call you after dinner.", theme: "bunny", song: DUMMY_SONGS[2]! }, "#3F6596"),
+    histItem("6", { ...mineBase, type: "text", text: "Goodnight, my favourite.", theme: "stars", song: DUMMY_SONGS[3]! }, "#C15572"),
+    histItem("7", { ...mineBase, type: "text", text: "This one is us.", theme: "picnic", song: longSong }, "#3A7E6F"),
+    histItem("fail", { ...mineBase, type: "text", text: "This resend always fails.", theme: "mountain", song: null }, "#C15572"),
   ];
 
   return (
@@ -112,7 +122,7 @@ export default function DevSongs() {
           {showHistory ? (
             <>
               <NoteHero note={live} compact />
-              <History items={history} onEnd={() => {}} loadingMore={false} />
+              <History items={history} onOpen={setSheetItem} onEnd={() => {}} loadingMore={false} />
             </>
           ) : (
             <NoteHero note={live} />
@@ -135,6 +145,13 @@ export default function DevSongs() {
           coupleCode="DEVDEV"
         />
       </View>
+      <NoteSheet
+        item={sheetItem}
+        mine={sheetItem?.sender === "— You"}
+        onClose={() => setSheetItem(null)}
+        onResend={(i) => new Promise<void>((ok, no) => setTimeout(() => (i.id === "fail" ? no(new Error("preview")) : ok()), 1000))}
+        onSent={() => {}}
+      />
     </KeyboardAvoidingView>
   );
 }

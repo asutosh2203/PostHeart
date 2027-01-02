@@ -29,6 +29,26 @@ export const dayLabel = (d: Date) => {
 
 export const clockTime = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+// "Saturday, 2 January, 9:50 pm": 12 or 24 hour follows the phone.
+export const fullWhen = (d: Date) =>
+  `${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${clockTime(d)}`;
+
+// Display form of a stored sender ("— Name"): a round mark instead of the dash. Only for display: the stored string stays as is.
+export const signature = (s?: string | null) => (s ? `• ${s.replace(/^—\s*/, "")}` : "");
+
+// D-23: a post sent with no theme keeps the current one, but history never stored it. Give each such entry the theme of the nearest older themed entry (list is newest first).
+export const carryThemes = <T extends { theme?: string | null }>(newestFirst: T[]): T[] => {
+  let cur: string | null | undefined;
+  return newestFirst
+    .slice()
+    .reverse()
+    .map((i) => {
+      if (i.theme) cur = i.theme;
+      return i.theme || !cur ? i : { ...i, theme: cur };
+    })
+    .reverse();
+};
+
 // Older notes fade by age tier, never below a floor so they stay readable.
 export const ageFade = (d: Date) => {
   const days = (Date.now() - d.getTime()) / 86400000;
