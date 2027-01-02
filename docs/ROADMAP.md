@@ -42,7 +42,7 @@ Theme: lock down and tidy what the song release exposed. Nothing here is started
 
 ## Backlog
 
-- **Firestore rules (D-21) are written and tested but not yet deployed,** so the live project is unchanged until they are. Even deployed, the couple code stays the only secret. Possible follow-ups: a longer, securely random code (the current one is 6 characters from `Math.random`), and Firebase App Check.
+- **Firestore rules (D-21) are written and tested but not yet deployed,** so the live project is unchanged until they are. Even deployed, the couple code stays the only secret. Possible follow-ups: a longer, securely random code (the current one is 6 characters from `Math.random`), and Firebase App Check. The 41 emulator checks behind D-21 ran from a throwaway script that is not in the repo, so a later rules change cannot be re-verified from the repo; committing it (it needs Java 25 and the Firestore emulator) is open. Token values are not type- or size-limited, because rules cannot check every value inside a map.
 - **`onNoteWritten` pushes to the partner on every write to the couple document,** including token changes such as log out, so the last note can be re-sent. Where: `functions/src/index.ts`. Confirmed earlier. The owner chose not to fix it yet. Possible fix: push only when the note or timestamp changed.
 - **Song metadata and art URLs are stored in Firestore with each post.** Spotify's Terms may not allow persistent copies. Unverified. Possible fix: store only the track id and fetch details for display.
 - **CI uses Node 18 but React Native 0.81 needs 20.19.4 or newer.** Where: `.github/workflows/android.yml`. Builds still pass with warnings. Confirmed. Possible fix: move to Node 22.
