@@ -66,7 +66,7 @@ function NoteRow({ r, onOpen }: { r: Extract<Row, { kind: "note" }>; onOpen: (it
               <Text numberOfLines={1} style={[s.songName, { color: ink }]}>{item.song.name}</Text>
             </View>
           )}
-          <Text style={[s.sender, songOnly && s.senderUnderSong, { color: item.color ?? INK }]}>{signature(item.sender)}</Text>
+          <Text style={[s.sender, songOnly && s.senderUnderSong, { color: theme?.accent ?? item.color ?? INK }]}>{signature(item.sender)}</Text>
         </View>
         <Text style={[s.time, { opacity: fade.text }]}>{clockTime(date)}</Text>
       </Animated.View>
