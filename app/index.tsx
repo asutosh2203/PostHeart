@@ -50,6 +50,7 @@ import AccountSheet from "@/components/postheart/AccountSheet";
 import Composer, { Tray } from "@/components/postheart/Composer";
 import History from "@/components/postheart/History";
 import NoteHero from "@/components/postheart/NoteHero";
+import { Song, songFields } from "@/components/postheart/songs";
 import { BG, BRAND, FONT, getTheme, INK, MUTED } from "@/components/postheart/tokens";
 import { THEMES, getColorForSender } from "@/utils/utils";
 
@@ -59,6 +60,7 @@ interface Payload {
   sender: string;
   theme?: string;
   content?: string | null;
+  song?: Song | FieldValue;
   timestamp: FieldValue;
 }
 
@@ -104,6 +106,7 @@ export default function HomeScreen() {
     theme: "light",
     time: "",
     sender: "",
+    song: null as Song | null,
   });
   const [theme, setTheme] = useState(""); // theme picked for the next note; "" keeps the current one
 
@@ -111,6 +114,7 @@ export default function HomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
 
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
+  const [song, setSong] = useState<Song | null>(null);
   const [tray, setTray] = useState<Tray>("none");
 
   const [history, setHistory] = useState<any[]>([]);
@@ -192,15 +196,16 @@ export default function HomeScreen() {
 
         setLiveMessage({
           type: data?.type || "text",
-          text: data?.text || "Welcome!",
+          text: data?.type === "song" ? "" : data?.text || "Welcome!",
           content: data?.content || null,
           theme: data?.theme || "light",
           time: timeString,
           sender: data?.sender,
+          song: data?.type === "sticker" ? null : data?.song ?? null,
         });
 
         const payload = JSON.stringify({
-          text: data?.text || "Welcome!",
+          text: data?.type === "song" ? "" : data?.text || "Welcome!",
           time: timeString,
           ts: data?.timestamp?.toMillis?.() ?? null, // widget formats date vs time itself
           sender: data?.sender || "",
@@ -210,6 +215,7 @@ export default function HomeScreen() {
           // Widget has no theme table of its own: it reads these colours from the payload.
           panel: THEMES.find((t) => t.id === data?.theme)?.panel,
           textColor: THEMES.find((t) => t.id === data?.theme)?.text,
+          ...songFields(data?.type === "sticker" ? null : data?.song),
         });
 
         SharedStorage.set(payload);
@@ -324,14 +330,15 @@ export default function HomeScreen() {
     if (!coupleCode) return;
 
     const isSticker = !!selectedSticker;
-    if (!isSticker && note.trim() === "") return;
+    const hasText = note.trim() !== "";
+    if (!isSticker && !hasText && !song) return; // a post is a note, a song, or both: never neither
 
     try {
       const noteRef = doc(db, "couples", coupleCode);
       const historyRef = collection(db, "couples", coupleCode, "history");
 
       const payload: Payload = {
-        type: isSticker ? "sticker" : "text",
+        type: isSticker ? "sticker" : hasText ? "text" : "song",
         sender: SENDER,
         timestamp: serverTimestamp(),
       };
@@ -347,11 +354,16 @@ export default function HomeScreen() {
         payload.theme = theme;
       }
 
-      await setDoc(noteRef, payload, { merge: true });
+      const tagged = !isSticker && song ? song : null; // stickers never carry a song
+      if (tagged) payload.song = tagged;
+
+      // The note doc is merged, so a post without a song must clear the previous one.
+      await setDoc(noteRef, tagged ? payload : { ...payload, song: deleteField() }, { merge: true });
       await addDoc(historyRef, payload);
 
       setNote("");
       setSelectedSticker(null);
+      setSong(null);
       setTheme("");
       setTray("none");
       if (showHistory) goHistory(false);
@@ -431,6 +443,9 @@ export default function HomeScreen() {
           setTheme={setTheme}
           sticker={selectedSticker}
           setSticker={setSelectedSticker}
+          song={song}
+          setSong={setSong}
+          coupleCode={coupleCode}
         />
       </View>
       <AccountSheet visible={accountOpen} code={coupleCode} name={myName} onClose={() => setAccountOpen(false)} onLogout={logout} />

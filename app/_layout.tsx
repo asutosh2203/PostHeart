@@ -27,6 +27,9 @@ export default function RootLayout() {
           options={{ headerShown: false, animation: "slide_from_right", animationTypeForReplace: "push" }}
         />
 
+        {/* Dev-only preview of the song UI (inert in release builds) */}
+        <Stack.Screen name="dev-songs" options={{ headerShown: false }} />
+
         {/* Setup Screen: Hide header too */}
         <Stack.Screen name="setup" options={{ headerShown: false }} />
       </Stack>

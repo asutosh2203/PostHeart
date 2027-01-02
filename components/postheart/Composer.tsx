@@ -3,9 +3,12 @@ import React from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { THEMES, STICKERS } from "@/utils/utils";
 import { THEME_ART, STICKER_ART } from "./art";
+import SongTray from "./SongTray";
+import { Song } from "./songs";
+import SpotifyMark from "./SpotifyMark";
 import { FONT, INK, MAX_NOTE, MUTED } from "./tokens";
 
-export type Tray = "none" | "themes" | "stickers";
+export type Tray = "none" | "themes" | "stickers" | "songs";
 
 // Pill composer pinned at the bottom. Palette and sticker buttons open a tray above it, one at a time.
 export default function Composer(p: {
@@ -19,9 +22,12 @@ export default function Composer(p: {
   setTheme: (id: string) => void;
   sticker: string | null;
   setSticker: (id: string | null) => void;
+  song: Song | null;
+  setSong: (s: Song | null) => void;
+  coupleCode: string;
   onBlur?: () => void;
 }) {
-  const canSend = p.sticker ? true : p.value.trim().length > 0;
+  const canSend = !!p.sticker || !!p.song || p.value.trim().length > 0;
   const toggle = (t: Tray) => p.setTray(p.tray === t ? "none" : t);
   const count = p.value.length;
 
@@ -52,11 +58,33 @@ export default function Composer(p: {
           {STICKERS.map((st) => {
             const on = p.sticker === st.id;
             return (
-              <Pressable key={st.id} onPress={() => p.setSticker(on ? null : st.id)} style={[s.stickerBtn, on && { borderColor: p.accent }]} accessibilityLabel={st.id.replace("sticker_", "") + " sticker"}>
+              <Pressable key={st.id} onPress={() => { p.setSticker(on ? null : st.id); if (!on) p.setSong(null); }} style={[s.stickerBtn, on && { borderColor: p.accent }]} accessibilityLabel={st.id.replace("sticker_", "") + " sticker"}>
                 <Image source={STICKER_ART[st.id]} style={{ width: 44, height: 44 }} resizeMode="contain" />
               </Pressable>
             );
           })}
+        </View>
+      )}
+
+      {p.tray === "songs" && (
+        <SongTray
+          coupleCode={p.coupleCode}
+          accent={p.accent}
+          onPick={(song) => {
+            p.setSong(song);
+            p.setSticker(null);
+            p.setTray("none");
+          }}
+        />
+      )}
+      {p.song && (
+        <View style={s.songChip}>
+          <Image source={{ uri: p.song.art }} style={s.songChipArt} />
+          <SpotifyMark bg="#FFFFFF" />
+          <Text numberOfLines={1} style={s.songChipText}>{p.song.name} · {p.song.artists}</Text>
+          <Pressable hitSlop={10} onPress={() => p.setSong(null)} accessibilityLabel="Remove song">
+            <Ionicons name="close" size={18} color={MUTED} />
+          </Pressable>
         </View>
       )}
 
@@ -67,6 +95,9 @@ export default function Composer(p: {
           </Pressable>
           <Pressable hitSlop={8} onPress={() => toggle("stickers")} style={s.iconBtn} accessibilityLabel="Send a sticker">
             <Ionicons name="happy-outline" size={22} color={p.tray === "stickers" || p.sticker ? p.accent : MUTED} />
+          </Pressable>
+          <Pressable hitSlop={8} onPress={() => toggle("songs")} style={s.iconBtn} accessibilityLabel="Tag a song">
+            <Ionicons name="musical-notes-outline" size={22} color={p.tray === "songs" || p.song ? p.accent : MUTED} />
           </Pressable>
           {p.sticker ? (
             <View style={s.chip}>
@@ -119,5 +150,8 @@ const s = StyleSheet.create({
   count: { fontFamily: FONT.bold, fontSize: 11, color: MUTED, marginRight: 8 },
   chip: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 6 },
   chipText: { flex: 1, fontFamily: FONT.bold, fontSize: 14, color: INK },
+  songChip: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", maxWidth: "100%", backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#DCD3C7", paddingVertical: 5, paddingLeft: 5, paddingRight: 10, marginBottom: 8 },
+  songChipArt: { width: 28, height: 28, borderRadius: 4, backgroundColor: "#EDE7DD" },
+  songChipText: { flexShrink: 1, fontFamily: FONT.bold, fontSize: 13, color: INK },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
 });

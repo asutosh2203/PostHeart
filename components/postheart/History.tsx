@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { FlatList, Image, StyleSheet, Text, View } from "react-native";
 import { THEME_ART, STICKER_ART } from "./art";
+import { Song } from "./songs";
+import SpotifyMark from "./SpotifyMark";
 import { ageFade, clockTime, dayLabel, FONT, getTheme, INK, MUTED } from "./tokens";
 
 export interface HistoryItem {
@@ -11,6 +13,7 @@ export interface HistoryItem {
   sender?: string;
   theme?: string;
   color?: string;
+  song?: Song | null;
   timestamp?: any;
 }
 
@@ -81,8 +84,14 @@ export default function History({
             <View style={{ flex: 1, opacity: fade.text }}>
               {sticker ? (
                 <Image source={sticker} style={{ width: 36, height: 36 }} />
-              ) : (
+              ) : item.text?.trim() ? (
                 <Text numberOfLines={2} style={[s.text, { color: theme?.text ?? INK }]}>{item.text}</Text>
+              ) : null}
+              {item.song && item.type !== "sticker" && (
+                <View style={s.songLine}>
+                  <SpotifyMark bg={theme?.panel ?? "#FFFFFF"} />
+                  <Text numberOfLines={1} style={[s.songName, { color: theme?.text ?? INK }]}>{item.song.name}</Text>
+                </View>
               )}
               <Text style={[s.sender, { color: item.color ?? INK }]}>{item.sender}</Text>
             </View>
@@ -102,6 +111,8 @@ const s = StyleSheet.create({
   line: { borderBottomWidth: 1, borderBottomColor: "#DCD3C7" },
   thumb: { width: 52, height: 52, borderRadius: 14 },
   bullet: { width: 8, height: 8, borderRadius: 4 },
+  songLine: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
+  songName: { flexShrink: 1, fontFamily: FONT.bold, fontSize: 13 },
   sender: { fontFamily: FONT.bold, fontSize: 11, marginTop: 2, opacity: 0.8 },
   time: { fontFamily: FONT.body, fontSize: 12, color: MUTED, alignSelf: "flex-start", marginTop: 4 },
   text: { fontFamily: FONT.note, fontSize: 17, lineHeight: 22 },

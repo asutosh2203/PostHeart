@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { THEME_ART, STICKER_ART } from "./art";
+import { Song } from "./songs";
+import SpotifyMark from "./SpotifyMark";
 import { BRAND, FONT, getTheme } from "./tokens";
 
 export interface LiveNote {
@@ -11,7 +13,10 @@ export interface LiveNote {
   theme: string;
   sender: string;
   time: string;
+  song?: Song | null;
 }
+
+const openSong = (song: Song) => Linking.openURL(song.url).catch(() => {});
 
 const signature = (s: string) => (s ? `— ${s.replace(/^—\s*/, "")}` : "");
 
@@ -32,6 +37,8 @@ export default function NoteHero({
   const panel = theme?.panel ?? "#FFFFFF";
   const ink = theme?.text ?? "#2D3436";
   const sticker = note.type === "sticker" ? STICKER_ART[note.content ?? ""] : undefined;
+  const song = note.type === "sticker" ? null : note.song ?? null;
+  const songOnly = !!song && !note.text.trim();
 
   if (compact) {
     return (
@@ -40,8 +47,14 @@ export default function NoteHero({
         <View style={{ flex: 1 }}>
           {sticker ? (
             <Image source={sticker} style={{ width: 30, height: 30 }} />
-          ) : (
+          ) : songOnly ? null : (
             <Text numberOfLines={2} style={[s.stripText, { color: ink }]}>{note.text}</Text>
+          )}
+          {song && (
+            <View style={s.miniSong}>
+              <SpotifyMark bg={panel} />
+              <Text numberOfLines={1} style={[s.miniSongText, { color: ink }]}>{song.name}</Text>
+            </View>
           )}
           <Text style={[s.meta, { color: ink, fontSize: 12 }]}>{signature(note.sender)}  ·  {note.time}</Text>
         </View>
@@ -66,8 +79,27 @@ export default function NoteHero({
           <View style={[s.panel, tight && s.panelTight]}>
             {sticker ? (
               <Image source={sticker} style={s.sticker} resizeMode="contain" />
+            ) : songOnly ? (
+              <Pressable onPress={() => openSong(song!)} style={s.songBig} accessibilityLabel={`Open ${song!.name} in Spotify`}>
+                <Image source={{ uri: song!.art }} style={[s.songBigArt, tight && { width: 64, height: 64 }]} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={2} style={[s.songBigTitle, { color: ink }]}>{song!.name}</Text>
+                  <Text numberOfLines={1} style={[s.songBigArtist, { color: ink }]}>{song!.artists}</Text>
+                </View>
+                <SpotifyMark bg={panel} />
+              </Pressable>
             ) : (
               <Text style={[s.text, tight && s.textTight, { color: ink }]}>{note.text}</Text>
+            )}
+            {song && !songOnly && !tight && (
+              <Pressable onPress={() => openSong(song)} style={s.songStrip} accessibilityLabel={`Open ${song.name} in Spotify`}>
+                <Image source={{ uri: song.art }} style={s.songStripArt} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={[s.songStripTitle, { color: ink }]}>{song.name}</Text>
+                  <Text numberOfLines={1} style={[s.songStripArtist, { color: ink }]}>{song.artists}</Text>
+                </View>
+                <SpotifyMark bg={panel} />
+              </Pressable>
             )}
             <View style={[s.rule, { backgroundColor: ink }]} />
             <View style={s.footer}>
@@ -109,6 +141,16 @@ const s = StyleSheet.create({
   footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sender: { fontFamily: FONT.heavy, fontSize: 14 },
   meta: { fontFamily: FONT.bold, fontSize: 13, opacity: 0.65 },
+  songStrip: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, padding: 8, borderRadius: 14, backgroundColor: "rgba(0,0,0,0.05)" },
+  songStripArt: { width: 38, height: 38, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.08)" },
+  songStripTitle: { fontFamily: FONT.bold, fontSize: 14 },
+  songStripArtist: { fontFamily: FONT.body, fontSize: 12, opacity: 0.7, marginTop: 1 },
+  songBig: { flexDirection: "row", alignItems: "center", gap: 14 },
+  songBigArt: { width: 92, height: 92, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.08)" },
+  songBigTitle: { fontFamily: FONT.heavy, fontSize: 20, lineHeight: 26 },
+  songBigArtist: { fontFamily: FONT.body, fontSize: 14, opacity: 0.7, marginTop: 2 },
+  miniSong: { flexDirection: "row", alignItems: "center", gap: 5 },
+  miniSongText: { flexShrink: 1, fontFamily: FONT.bold, fontSize: 13 },
   strip: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 22 },
   thumb: { width: 52, height: 52, borderRadius: 14 },
   stripText: { fontFamily: FONT.note, fontSize: 17, lineHeight: 22 },
